@@ -197,19 +197,35 @@ fbq('track', 'PageView');`
                     }}
                 />
 
-                {/* LaraPush Push Notifications - lazyOnload stops 869 KiB GIF download during initial paint */}
-                <Script
-                    id="larapush-sdk"
-                    src="https://cdn.larapush.com/scripts/popup-4.0.0.min.js"
-                    strategy="lazyOnload"
-                />
-                <Script
-                    id="larapush-init"
-                    strategy="lazyOnload"
-                    dangerouslySetInnerHTML={{
-                        __html: `function LoadLaraPush(){ if (typeof LaraPush === "function") {new LaraPush(JSON.parse(atob('eyJmaXJlYmFzZUNvbmZpZyI6eyJwcm9qZWN0SWQiOiJzcG9ydHNsbnYiLCJtZXNzYWdpbmdTZW5kZXJJZCI6IjQyODY3NTkxNDczNCIsImFwcElkIjoiMTo0Mjg2NzU5MTQ3MzQ6d2ViOmVjOTFhNWRkY2I2NGY4MTUyZTRjZmYiLCJhcGlLZXkiOiJBSXphU3lDN0pfMVJfWk9BMlV0RFBTMVkxeFdOcm03TjIyd2plU3MifSwiZG9tYWluIjoid3d3LnNwb3J0c2xudi5jb20iLCJzaXRlX3VybCI6Imh0dHBzOlwvXC93d3cuc3BvcnRzbG52LmNvbVwvIiwiYXBpX3VybCI6Imh0dHBzOlwvXC9zdG9ja3N0Yml0LmxhcmFwdS5zaFwvYXBpXC90b2tlbiIsInNlcnZpY2VXb3JrZXIiOiJodHRwczpcL1wvd3d3LnNwb3J0c2xudi5jb21cL2ZpcmViYXNlLW1lc3NhZ2luZy1zdy5qcyIsInZhcGlkX3B1YmxpY19rZXkiOiJCSHdWaThLVHI3ZlNoX0lBWWN4YVpXVm00OVpPYUNPNVFlcjRxcnBXTW5CRzF6Q0V5YUhjYWtySTRjWE9KQTFWM2V1V2g0bXBIWTdjMkliR1k1cTh1OE0iLCJyZWZlcnJhbENvZGUiOiJFQllTTUIifQ==')), JSON.parse(atob('eyJsb2dvIjpudWxsLCJoZWFkaW5nIjpudWxsLCJzdWJoZWFkaW5nIjpudWxsLCJ0aGVtZUNvbG9yIjoiIzAwMDAwMCIsImFsbG93VGV4dCI6bnVsbCwiZGVueVRleHQiOm51bGwsImRlc2t0b3AiOiJkaXNhYmxlIiwibW9iaWxlIjoiZGlzYWJsZSIsIm1vYmlsZUxvY2F0aW9uIjoiYm90dG9tIiwiZGVsYXkiOiIwIiwicmVhcHBlYXIiOiIwIiwiYm90dG9tQnV0dG9uIjoiZGlzYWJsZSIsImJ1dHRvblRvVW5zdWJzY3JpYmUiOiJkaXNhYmxlIiwibG9ja1BhZ2VDb250ZW50IjoiZGlzYWJsZSIsImJhY2tkcm9wIjoiZW5hYmxlIiwicG9wdXBfdHlwZSI6ImRlZmF1bHQtcHJvbXB0In0=')));}}LoadLaraPush();`
-                    }}
-                />
+                {/* LaraPush Push Notifications - Only load in production and avoid localhost SecurityError */}
+                {process.env.NODE_ENV === 'production' && (
+                    <>
+                        <Script
+                            id="larapush-sdk"
+                            src="https://cdn.larapush.com/scripts/popup-4.0.0.min.js"
+                            strategy="lazyOnload"
+                        />
+                        <Script
+                            id="larapush-init"
+                            strategy="lazyOnload"
+                            dangerouslySetInnerHTML={{
+                                __html: `function LoadLaraPush(){
+                                    if (typeof window === "undefined") return;
+                                    if (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") return;
+                                    if (typeof LaraPush === "function") {
+                                        var cfg = JSON.parse(atob('eyJmaXJlYmFzZUNvbmZpZyI6eyJwcm9qZWN0SWQiOiJzcG9ydHNsbnYiLCJtZXNzYWdpbmdTZW5kZXJJZCI6IjQyODY3NTkxNDczNCIsImFwcElkIjoiMTo0Mjg2NzU5MTQ3MzQ6d2ViOmVjOTFhNWRkY2I2NGY4MTUyZTRjZmYiLCJhcGlLZXkiOiJBSXphU3lDN0pfMVJfWk9BMlV0RFBTMVkxeFdOcm03TjIyd2plU3MifSwiZG9tYWluIjoid3d3LnNwb3J0c2xudi5jb20iLCJzaXRlX3VybCI6Imh0dHBzOlwvXC93d3cuc3BvcnRzbG52LmNvbVwvIiwiYXBpX3VybCI6Imh0dHBzOlwvXC9zdG9ja3N0Yml0LmxhcmFwdS5zaFwvYXBpXC90b2tlbiIsInNlcnZpY2VXb3JrZXIiOiJodHRwczpcL1wvd3d3LnNwb3J0c2xudi5jb21cL2ZpcmViYXNlLW1lc3NhZ2luZy1zdy5qcyIsInZhcGlkX3B1YmxpY19rZXkiOiJCSHdWaThLVHI3ZlNoX0lBWWN4YVpXVm00OVpPYUNPNVFlcjRxcnBXTW5CRzF6Q0V5YUhjYWtySTRjWE9KQTFWM2V1V2g0bXBIWTdjMkliR1k1cTh1OE0iLCJyZWZlcnJhbENvZGUiOiJFQllTTUIifQ=='));
+                                        cfg.serviceWorker = window.location.origin + '/firebase-messaging-sw.js';
+                                        cfg.site_url = window.location.origin + '/';
+                                        cfg.domain = window.location.hostname;
+                                        var promptCfg = JSON.parse(atob('eyJsb2dvIjpudWxsLCJoZWFkaW5nIjpudWxsLCJzdWJoZWFkaW5nIjpudWxsLCJ0aGVtZUNvbG9yIjoiIzAwMDAwMCIsImFsbG93VGV4dCI6bnVsbCwiZGVueVRleHQiOm51bGwsImRlc2t0b3AiOiJkaXNhYmxlIiwibW9iaWxlIjoiZGlzYWJsZSIsIm1vYmlsZUxvY2F0aW9uIjoiYm90dG9tIiwiZGVsYXkiOiIwIiwicmVhcHBlYXIiOiIwIiwiYm90dG9tQnV0dG9uIjoiZGlzYWJsZSIsImJ1dHRvblRvVW5zdWJzY3JpYmUiOiJkaXNhYmxlIiwibG9ja1BhZ2VDb250ZW50IjoiZGlzYWJsZSIsImJhY2tkcm9wIjoiZW5hYmxlIiwicG9wdXBfdHlwZSI6ImRlZmF1bHQtcHJvbXB0In0='));
+                                        new LaraPush(cfg, promptCfg);
+                                    }
+                                }
+                                LoadLaraPush();`
+                            }}
+                        />
+                    </>
+                )}
             </body>
         </html>
     )

@@ -16,12 +16,39 @@ function url(path: string, lastmod?: string, priority = 0.7, changefreq = 'weekl
 export async function GET() {
     const supabase = await createClient()
 
-    const { data: news } = await supabase
-        .from('news')
-        .select('slug,updated_at')
-        .eq('status', 'published')
-        .order('updated_at', { ascending: false })
-        .limit(1000)
+    // 1. Fetch published news articles (in chunks to bypass 1000 row limit)
+    const news: { slug: string; updated_at?: string }[] = []
+    let newsFrom = 0
+    while (true) {
+        const { data, error } = await supabase
+            .from('news')
+            .select('slug,updated_at')
+            .eq('status', 'published')
+            .order('updated_at', { ascending: false })
+            .range(newsFrom, newsFrom + 999)
+
+        if (error || !data || data.length === 0) break
+        news.push(...data)
+        if (data.length < 1000) break
+        newsFrom += 1000
+    }
+
+    // 2. Fetch published custom pages (in chunks to bypass 1000 row limit)
+    const customPages: { slug: string; updated_at?: string }[] = []
+    let pageFrom = 0
+    while (true) {
+        const { data, error } = await supabase
+            .from('custom_pages')
+            .select('slug,updated_at')
+            .eq('status', 'published')
+            .order('updated_at', { ascending: false })
+            .range(pageFrom, pageFrom + 999)
+
+        if (error || !data || data.length === 0) break
+        customPages.push(...data)
+        if (data.length < 1000) break
+        pageFrom += 1000
+    }
 
     const staticPages = [
         url('/', undefined, 1.0, 'daily'),
@@ -48,14 +75,15 @@ export async function GET() {
         url('/correction-policy', undefined, 0.5, 'monthly'),
     ]
 
-    const newsUrls = (news ?? []).map(n => url(`/news/${n.slug}`, n.updated_at, 0.8, 'weekly'))
-    const blogUrls = (news ?? []).map(n => url(`/blog/${n.slug}`, n.updated_at, 0.8, 'weekly'))
+    const newsUrls = news.map(n => url(`/news/${n.slug}`, n.updated_at, 0.8, 'weekly'))
+    const blogUrls = news.map(n => url(`/blog/${n.slug}`, n.updated_at, 0.8, 'weekly'))
+    const customPageUrls = customPages.map(p => url(`/${p.slug}`, p.updated_at, 0.7, 'weekly'))
 
     const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"
   xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  ${[...staticPages, ...newsUrls, ...blogUrls].join('\n')}
+  ${[...staticPages, ...customPageUrls, ...newsUrls, ...blogUrls].join('\n')}
 </urlset>`
 
     return new NextResponse(sitemap, {

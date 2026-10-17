@@ -113,7 +113,7 @@ export function CategoryManagerPanel() {
     useEffect(() => {
         async function loadPages() {
             try {
-                const res = await fetch('/api/admin/pages', {
+                const res = await fetch('/api/admin/pages?all=true', {
                     headers: { Authorization: `Bearer ${getToken()}` },
                 })
                 if (res.ok) {

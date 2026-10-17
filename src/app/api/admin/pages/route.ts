@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { verifyAdmin } from '@/lib/api/admin-auth'
 
-// GET /api/admin/pages — List all custom pages
+// GET /api/admin/pages — List custom pages with pagination, search & filters
 export async function GET(req: NextRequest) {
     try {
         const auth = await verifyAdmin(req)
@@ -11,22 +11,91 @@ export async function GET(req: NextRequest) {
         }
 
         const supabase = await createClient()
+        const { searchParams } = new URL(req.url)
 
-        const { data: pages, error } = await supabase
+        const all = searchParams.get('all') === 'true'
+        const hasPaginationParams = searchParams.has('page') || searchParams.has('limit') || searchParams.has('search') || searchParams.has('status')
+
+        // 1. Always fetch overall statistics across all pages in the table
+        const [totalRes, publishedRes, draftRes] = await Promise.all([
+            supabase.from('custom_pages').select('*', { count: 'exact', head: true }),
+            supabase.from('custom_pages').select('*', { count: 'exact', head: true }).eq('status', 'published'),
+            supabase.from('custom_pages').select('*', { count: 'exact', head: true }).eq('status', 'draft'),
+        ])
+
+        const stats = {
+            total: totalRes.count ?? 0,
+            published: publishedRes.count ?? 0,
+            draft: draftRes.count ?? 0,
+        }
+
+        // 2. If 'all=true' or called without any params (backward-compat for dropdowns)
+        if (all || !hasPaginationParams) {
+            const allPages: any[] = []
+            let from = 0
+            const CHUNK_SIZE = 1000
+            while (true) {
+                const { data, error } = await supabase
+                    .from('custom_pages')
+                    .select('id, title, slug, status, meta_title, meta_description, page_title, banner_image, created_by, created_at, updated_at')
+                    .order('created_at', { ascending: false })
+                    .range(from, from + CHUNK_SIZE - 1)
+
+                if (error) throw error
+                if (!data || data.length === 0) break
+                allPages.push(...data)
+                if (data.length < CHUNK_SIZE) break
+                from += CHUNK_SIZE
+            }
+
+            return NextResponse.json({
+                pages: allPages,
+                stats,
+            })
+        }
+
+        // 3. Paginated query with search and status filters
+        const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10))
+        const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '25', 10)))
+        const search = searchParams.get('search')?.trim() || ''
+        const status = searchParams.get('status')?.trim() || 'all'
+
+        let query = supabase
             .from('custom_pages')
-            .select('id, title, slug, status, meta_title, meta_description, page_title, banner_image, created_by, created_at, updated_at')
+            .select('id, title, slug, status, meta_title, meta_description, page_title, banner_image, created_by, created_at, updated_at', { count: 'exact' })
+
+        if (status === 'published' || status === 'draft') {
+            query = query.eq('status', status)
+        }
+
+        if (search) {
+            // Strip characters that break PostgREST or() filter syntax: %, _, ,, (, ), "
+            const cleanSearch = search.replace(/[%_,()"]/g, ' ').trim()
+            if (cleanSearch) {
+                const pattern = `%${cleanSearch}%`
+                query = query.or(`title.ilike.${pattern},slug.ilike.${pattern}`)
+            }
+        }
+
+        const offset = (page - 1) * limit
+        const { data: pages, count: filteredCount, error } = await query
             .order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1)
 
         if (error) throw error
 
-        // Stats
-        const total = pages?.length ?? 0
-        const published = pages?.filter(p => p.status === 'published').length ?? 0
-        const draft = pages?.filter(p => p.status === 'draft').length ?? 0
+        const totalFiltered = filteredCount ?? 0
+        const totalPages = Math.ceil(totalFiltered / limit)
 
         return NextResponse.json({
             pages: pages ?? [],
-            stats: { total, published, draft },
+            pagination: {
+                page,
+                limit,
+                total: totalFiltered,
+                totalPages,
+            },
+            stats,
         })
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to fetch pages'

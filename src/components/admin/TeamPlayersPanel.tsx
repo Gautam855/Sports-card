@@ -75,7 +75,7 @@ export function TeamPlayersPanel() {
     useEffect(() => {
         async function fetchPages() {
             try {
-                const res = await fetch('/api/admin/pages', {
+                const res = await fetch('/api/admin/pages?all=true', {
                     headers: { Authorization: `Bearer ${getToken()}` },
                 })
                 if (res.ok) {

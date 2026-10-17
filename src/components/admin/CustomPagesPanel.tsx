@@ -49,7 +49,32 @@ interface BulkProgress {
     errors: string[]
 }
 
-const ITEMS_PER_PAGE = 10
+function getPaginationRange(current: number, total: number, delta: number = 2): (number | '...')[] {
+    const range: number[] = []
+    const rangeWithDots: (number | '...')[] = []
+    let l: number | undefined
+
+    for (let i = 1; i <= total; i++) {
+        if (i === 1 || i === total || (i >= current - delta && i <= current + delta)) {
+            range.push(i)
+        }
+    }
+
+    for (const i of range) {
+        if (l !== undefined) {
+            if (i - l === 2) {
+                rangeWithDots.push(l + 1)
+            } else if (i - l !== 1) {
+                rangeWithDots.push('...')
+            }
+        }
+        rangeWithDots.push(i)
+        l = i
+    }
+
+    return rangeWithDots
+}
+
 const BATCH_SIZE = 10
 const MAX_BULK_PAGES = 100
 
@@ -58,9 +83,15 @@ export function CustomPagesPanel() {
     const [pages, setPages] = useState<CustomPage[]>([])
     const [stats, setStats] = useState<PageStats | null>(null)
     const [loading, setLoading] = useState(true)
+    const [isFetching, setIsFetching] = useState(false)
     const [search, setSearch] = useState('')
+    const [debouncedSearch, setDebouncedSearch] = useState('')
     const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all')
     const [currentPage, setCurrentPage] = useState(1)
+    const [itemsPerPage, setItemsPerPage] = useState(25)
+    const [totalCount, setTotalCount] = useState(0)
+    const [totalPages, setTotalPages] = useState(1)
+    const [jumpPage, setJumpPage] = useState('')
     const [deletingId, setDeletingId] = useState<string | null>(null)
 
     // Bulk upload state
@@ -72,47 +103,54 @@ export function CustomPagesPanel() {
     const [bulkFileName, setBulkFileName] = useState('')
     const bulkFileRef = useRef<HTMLInputElement>(null)
 
+    // Debounce search input
+    useEffect(() => {
+        const handler = setTimeout(() => {
+            setDebouncedSearch(search)
+            setCurrentPage(1)
+        }, 350)
+        return () => clearTimeout(handler)
+    }, [search])
+
     const fetchPages = useCallback(async () => {
+        setIsFetching(true)
         try {
             const token = getToken()
-            const res = await fetch('/api/admin/pages', {
+            const params = new URLSearchParams({
+                page: String(currentPage),
+                limit: String(itemsPerPage),
+                status: statusFilter,
+            })
+            if (debouncedSearch.trim()) {
+                params.set('search', debouncedSearch.trim())
+            }
+
+            const res = await fetch(`/api/admin/pages?${params.toString()}`, {
                 headers: { Authorization: `Bearer ${token}` },
             })
             if (!res.ok) throw new Error('Failed to fetch pages')
             const data = await res.json()
-            setPages(data.pages)
-            setStats(data.stats)
+            setPages(data.pages || [])
+            setStats(data.stats || null)
+            if (data.pagination) {
+                setTotalCount(data.pagination.total)
+                setTotalPages(Math.max(1, data.pagination.totalPages || 1))
+            }
         } catch {
             toast.error('Failed to load pages')
         } finally {
             setLoading(false)
+            setIsFetching(false)
         }
-    }, [getToken])
+    }, [getToken, currentPage, itemsPerPage, debouncedSearch, statusFilter])
 
     useEffect(() => {
         fetchPages()
     }, [fetchPages])
 
-    const filteredPages = useMemo(() => {
-        let result = pages
-        if (search) {
-            const q = search.toLowerCase()
-            result = result.filter(p =>
-                p.title.toLowerCase().includes(q) ||
-                p.slug.toLowerCase().includes(q)
-            )
-        }
-        if (statusFilter !== 'all') {
-            result = result.filter(p => p.status === statusFilter)
-        }
-        return result
-    }, [pages, search, statusFilter])
-
-    const totalPages = Math.ceil(filteredPages.length / ITEMS_PER_PAGE)
-    const paginatedPages = filteredPages.slice(
-        (currentPage - 1) * ITEMS_PER_PAGE,
-        currentPage * ITEMS_PER_PAGE
-    )
+    const paginationRange = useMemo(() => {
+        return getPaginationRange(currentPage, totalPages, 2)
+    }, [currentPage, totalPages])
 
     async function handleDelete(id: string, title: string) {
         if (!confirm(`Are you sure you want to delete "${title}"? This cannot be undone.`)) return
@@ -125,7 +163,11 @@ export function CustomPagesPanel() {
             })
             if (!res.ok) throw new Error('Failed to delete')
             toast.success('Page deleted')
-            fetchPages()
+            if (pages.length === 1 && currentPage > 1) {
+                setCurrentPage(p => p - 1)
+            } else {
+                fetchPages()
+            }
         } catch {
             toast.error('Failed to delete page')
         } finally {
@@ -418,39 +460,80 @@ export function CustomPagesPanel() {
                 <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
-                        placeholder="Search pages by title or slug..."
+                        placeholder="Search all pages by title or slug (database-wide)..."
                         value={search}
-                        onChange={e => { setSearch(e.target.value); setCurrentPage(1) }}
-                        className="pl-9"
+                        onChange={e => setSearch(e.target.value)}
+                        className="pl-9 pr-9"
                     />
+                    {search && (
+                        <button
+                            onClick={() => {
+                                setSearch('')
+                                setDebouncedSearch('')
+                                setCurrentPage(1)
+                            }}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted-foreground hover:text-foreground transition-colors"
+                            title="Clear search"
+                        >
+                            <X className="w-3.5 h-3.5" />
+                        </button>
+                    )}
                 </div>
                 <div className="flex gap-2">
-                    {(['all', 'published', 'draft'] as const).map(s => (
-                        <button
-                            key={s}
-                            onClick={() => { setStatusFilter(s); setCurrentPage(1) }}
-                            className={cn(
-                                'px-3 py-2 rounded-lg text-sm font-medium transition-colors capitalize',
-                                statusFilter === s
-                                    ? 'bg-primary/10 text-primary'
-                                    : 'text-muted-foreground hover:bg-accent'
-                            )}
-                        >
-                            {s === 'all' ? 'All' : s}
-                        </button>
-                    ))}
+                    {(['all', 'published', 'draft'] as const).map(s => {
+                        const count = s === 'all' ? stats?.total : s === 'published' ? stats?.published : stats?.draft
+                        return (
+                            <button
+                                key={s}
+                                onClick={() => {
+                                    setStatusFilter(s)
+                                    setCurrentPage(1)
+                                }}
+                                className={cn(
+                                    'px-3.5 py-2 rounded-lg text-sm font-medium transition-colors capitalize flex items-center gap-1.5',
+                                    statusFilter === s
+                                        ? 'bg-primary/10 text-primary font-semibold'
+                                        : 'text-muted-foreground hover:bg-accent'
+                                )}
+                            >
+                                <span>{s === 'all' ? 'All' : s}</span>
+                                {count !== undefined && (
+                                    <span className={cn(
+                                        'text-xs px-1.5 py-0.5 rounded-full font-mono',
+                                        statusFilter === s ? 'bg-primary/20 text-primary' : 'bg-muted text-muted-foreground'
+                                    )}>
+                                        {count.toLocaleString()}
+                                    </span>
+                                )}
+                            </button>
+                        )
+                    })}
                 </div>
             </div>
 
             {/* Pages Table */}
-            {filteredPages.length === 0 ? (
+            {pages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-center rounded-xl border border-dashed border-border bg-card/50">
                     <FileText className="w-12 h-12 text-muted-foreground/30 mb-4" />
-                    <h3 className="font-semibold text-lg">No pages found</h3>
+                    <h3 className="font-semibold text-lg">
+                        {debouncedSearch ? `No pages found matching "${debouncedSearch}"` : 'No pages found'}
+                    </h3>
                     <p className="text-sm text-muted-foreground mt-1 mb-4">
-                        {search ? 'Try a different search term' : 'Create your first custom landing page'}
+                        {debouncedSearch ? 'Try a different keyword or slug' : 'Create your first custom landing page'}
                     </p>
-                    {!search && (
+                    {debouncedSearch ? (
+                        <button
+                            onClick={() => {
+                                setSearch('')
+                                setDebouncedSearch('')
+                                setCurrentPage(1)
+                            }}
+                            className="inline-flex items-center gap-2 px-4 py-2 bg-muted text-foreground hover:bg-accent rounded-lg font-semibold text-sm transition-colors"
+                        >
+                            <X className="w-4 h-4" />
+                            Clear Search
+                        </button>
+                    ) : (
                         <Link
                             href="/admin/pages/new"
                             className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg font-semibold text-sm"
@@ -461,7 +544,12 @@ export function CustomPagesPanel() {
                     )}
                 </div>
             ) : (
-                <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="rounded-xl border border-border bg-card overflow-hidden relative">
+                    {isFetching && (
+                        <div className="absolute inset-0 bg-background/50 backdrop-blur-[1px] z-10 flex items-center justify-center">
+                            <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                        </div>
+                    )}
                     <div className="overflow-x-auto">
                         <table className="w-full">
                             <thead>
@@ -474,12 +562,12 @@ export function CustomPagesPanel() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {paginatedPages.map((page, i) => (
+                                {pages.map((page, i) => (
                                     <tr
                                         key={page.id}
                                         className={cn(
                                             'border-b border-border/50 hover:bg-accent/30 transition-colors',
-                                            i === paginatedPages.length - 1 && 'border-b-0'
+                                            i === pages.length - 1 && 'border-b-0'
                                         )}
                                     >
                                         <td className="px-4 py-3">
@@ -556,29 +644,148 @@ export function CustomPagesPanel() {
                         </table>
                     </div>
 
-                    {/* Pagination */}
-                    {totalPages > 1 && (
-                        <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-muted/20">
-                            <p className="text-xs text-muted-foreground">
-                                Showing {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filteredPages.length)} of {filteredPages.length}
-                            </p>
+                    {/* Pagination Bar */}
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 px-4 py-3.5 border-t border-border bg-muted/20">
+                        {/* Left: Showing info & per-page selector */}
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                            <span>
+                                Showing{' '}
+                                <strong className="text-foreground font-semibold">
+                                    {totalCount === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1}
+                                </strong>
+                                {'–'}
+                                <strong className="text-foreground font-semibold">
+                                    {Math.min(currentPage * itemsPerPage, totalCount)}
+                                </strong>
+                                {' of '}
+                                <strong className="text-foreground font-semibold">
+                                    {totalCount.toLocaleString()}
+                                </strong>
+                                {' pages'}
+                            </span>
+
+                            <div className="flex items-center gap-1.5">
+                                <span>Show:</span>
+                                <select
+                                    value={itemsPerPage}
+                                    onChange={e => {
+                                        setItemsPerPage(Number(e.target.value))
+                                        setCurrentPage(1)
+                                    }}
+                                    className="bg-card border border-border rounded-md px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
+                                >
+                                    <option value={10}>10</option>
+                                    <option value={25}>25</option>
+                                    <option value={50}>50</option>
+                                    <option value={100}>100</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Right: Page Buttons & Direct Jump */}
+                        <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-end">
+                            {/* Navigation buttons */}
                             <div className="flex items-center gap-1">
-                                <button onClick={() => setCurrentPage(1)} disabled={currentPage === 1} className="p-1.5 rounded-lg hover:bg-accent disabled:opacity-30 transition-colors">
+                                <button
+                                    onClick={() => setCurrentPage(1)}
+                                    disabled={currentPage === 1 || isFetching}
+                                    className="p-1.5 rounded-lg hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                                    title="First Page"
+                                >
                                     <ChevronsLeft className="w-4 h-4" />
                                 </button>
-                                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded-lg hover:bg-accent disabled:opacity-30 transition-colors">
+                                <button
+                                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                                    disabled={currentPage === 1 || isFetching}
+                                    className="p-1.5 rounded-lg hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                                    title="Previous Page"
+                                >
                                     <ChevronLeft className="w-4 h-4" />
                                 </button>
-                                <span className="px-3 py-1 text-sm font-medium">{currentPage} / {totalPages}</span>
-                                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-1.5 rounded-lg hover:bg-accent disabled:opacity-30 transition-colors">
+
+                                {/* Numeric page buttons with smart ellipsis */}
+                                <div className="flex items-center gap-1">
+                                    {paginationRange.map((p, idx) => {
+                                        if (p === '...') {
+                                            return (
+                                                <span key={`dots-${idx}`} className="px-1.5 py-1 text-xs text-muted-foreground select-none">
+                                                    …
+                                                </span>
+                                            )
+                                        }
+                                        const pageNum = p as number
+                                        const isActive = pageNum === currentPage
+                                        return (
+                                            <button
+                                                key={pageNum}
+                                                onClick={() => setCurrentPage(pageNum)}
+                                                disabled={isFetching}
+                                                className={cn(
+                                                    'min-w-[30px] h-7 px-1.5 text-xs font-semibold rounded-md transition-colors',
+                                                    isActive
+                                                        ? 'bg-primary text-primary-foreground shadow-sm'
+                                                        : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+                                                )}
+                                            >
+                                                {pageNum}
+                                            </button>
+                                        )
+                                    })}
+                                </div>
+
+                                <button
+                                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                                    disabled={currentPage === totalPages || isFetching}
+                                    className="p-1.5 rounded-lg hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                                    title="Next Page"
+                                >
                                     <ChevronRight className="w-4 h-4" />
                                 </button>
-                                <button onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages} className="p-1.5 rounded-lg hover:bg-accent disabled:opacity-30 transition-colors">
+                                <button
+                                    onClick={() => setCurrentPage(totalPages)}
+                                    disabled={currentPage === totalPages || isFetching}
+                                    className="p-1.5 rounded-lg hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
+                                    title="Last Page"
+                                >
                                     <ChevronsRight className="w-4 h-4" />
                                 </button>
                             </div>
+
+                            {/* Jump to page form */}
+                            {totalPages > 3 && (
+                                <form
+                                    onSubmit={e => {
+                                        e.preventDefault()
+                                        const num = parseInt(jumpPage, 10)
+                                        if (!isNaN(num) && num >= 1 && num <= totalPages) {
+                                            setCurrentPage(num)
+                                            setJumpPage('')
+                                        } else {
+                                            toast.error(`Enter a page between 1 and ${totalPages}`)
+                                        }
+                                    }}
+                                    className="flex items-center gap-1.5 pl-2 border-l border-border"
+                                >
+                                    <span className="text-xs text-muted-foreground">Go to:</span>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={totalPages}
+                                        value={jumpPage}
+                                        onChange={e => setJumpPage(e.target.value)}
+                                        placeholder={String(currentPage)}
+                                        className="w-12 bg-card border border-border rounded-md px-1.5 py-1 text-xs text-center text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+                                    />
+                                    <button
+                                        type="submit"
+                                        className="px-2 py-1 text-xs font-medium bg-muted hover:bg-accent rounded-md border border-border transition-colors"
+                                    >
+                                        Go
+                                    </button>
+                                </form>
+                            )}
                         </div>
-                    )}
+                    </div>
                 </div>
             )}
 
