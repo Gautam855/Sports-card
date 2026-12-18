@@ -116,7 +116,7 @@ export function PageEditorClient({ page }: PageEditorProps) {
         }
     }, [watchHtml, showPreview, bannerPreview, watchPageTitle])
 
-    /** Upload banner image to Supabase via our API */
+    /** Upload banner image to local storage via our API */
     async function handleBannerUpload(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0]
         if (!file) return

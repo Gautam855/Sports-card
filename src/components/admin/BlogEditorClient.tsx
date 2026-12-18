@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { createClient } from '@/lib/supabase/client'
+import { api } from '@/lib/client-api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -80,7 +80,7 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
         return Math.max(1, Math.ceil(words / 200))
     }, [])
 
-    /** Upload image to Supabase via our API */
+    /** Upload image to local storage via our API */
     async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
         const file = e.target.files?.[0]
         if (!file) return
@@ -91,12 +91,10 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
             formData.append('file', file)
             formData.append('folder', 'blog-covers')
 
-            // Send the custom JWT token so the server can verify us
-            const token = localStorage.getItem('sp_auth_token')
+            // The same-origin request carries the HTTP-only session cookie.
             const res = await fetch('/api/upload', {
                 method: 'POST',
                 body: formData,
-                headers: token ? { Authorization: `Bearer ${token}` } : {},
             })
             const json = await res.json()
 
@@ -126,12 +124,10 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
     const { user: authUser } = useAuth()
 
     async function onSubmit(data: FormData) {
-        console.log("DEBUG: onSubmit started. Data:", data)
         setIsPending(true)
         try {
-            const supabase = createClient()
-            
-            console.log("DEBUG: Auth user:", authUser ? `Logged in as ${authUser.id}` : "Not logged in")
+
+
 
             // Auto-calc read time if not set
             if (!data.read_time_mins) {
@@ -148,32 +144,15 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
                 author_id: authUser?.id || null,
                 published_at: data.status === 'published' ? new Date().toISOString() : null,
             }
-            
-            console.log("DEBUG: Sending payload to Supabase:", payload)
 
-            let error
-            if (article?.id) {
-                const res = await supabase.from('news').update(payload).eq('id', article.id)
-                error = res.error
-            } else {
-                const res = await supabase.from('news').insert(payload)
-                error = res.error
-            }
 
-            if (error) {
-                console.error("DEBUG: Supabase error:", error)
-                toast.error(error.message)
-                // If it's a permission error, give advice
-                if (error.code === '42501') {
-                    toast.info("This is a permission error. You may need to disable RLS on the 'news' table.")
-                }
-            } else {
-                toast.success(article?.id ? 'Blog updated!' : 'Blog published!')
-                router.push('/admin/blogs')
-                router.refresh()
-            }
+            await api(article?.id ? `/api/admin/blogs/${article.id}` : '/api/admin/blogs', {
+                method: article?.id ? 'PUT' : 'POST', body: JSON.stringify(payload),
+            })
+            toast.success(article?.id ? 'Blog updated!' : 'Blog published!')
+            router.push('/admin/blogs')
+            router.refresh()
         } catch (err: any) {
-            console.error("DEBUG: Unhandled error in onSubmit:", err)
             toast.error("An unexpected error occurred: " + err.message)
         } finally {
             setIsPending(false)
@@ -196,9 +175,9 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
         const name = prompt("Enter new category name:")
         if (!name) return
         const slug = generateSlug(name)
-        const supabase = createClient()
-        const { data, error } = await supabase.from('news_categories').insert({ name, slug, color: '#3b82f6' }).select('id, name').single()
-        if (error) { toast.error("Error creating category: " + error.message); return }
+        let data
+        try { ({ category: data } = await api('/api/admin/categories', { method: 'POST', body: JSON.stringify({ name, slug, color: '#3b82f6' }) })) }
+        catch (error) { toast.error(error instanceof Error ? error.message : 'Unable to add category'); return }
         setLocalCategories(prev => [...prev, data])
         setSelectedCategoryId(data.id)
         toast.success("Category added!")

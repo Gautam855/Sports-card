@@ -9,16 +9,18 @@ interface AdProps {
 
 /** Pushes adsbygoogle on mount only when the slot has non-zero width */
 function useAdPush(ref: React.RefObject<HTMLModElement | null>) {
-    const pathname = usePathname()
+    const queued = useRef<HTMLModElement | null>(null)
     useEffect(() => {
         const el = ref.current
         if (!el) return
 
         const pushAd = () => {
             try {
-                if (el && el.offsetWidth > 0 && !el.hasAttribute('data-adsbygoogle-status')) {
+                if (el === queued.current || el.hasAttribute('data-adsbygoogle-status')) return true
+                if (el.offsetWidth > 0) {
                     ;(window as any).adsbygoogle = (window as any).adsbygoogle || []
                     ;(window as any).adsbygoogle.push({})
+                    queued.current = el
                     return true
                 }
             } catch {
@@ -42,7 +44,25 @@ function useAdPush(ref: React.RefObject<HTMLModElement | null>) {
             ro.observe(el)
             return () => ro.disconnect()
         }
-    }, [pathname, ref])
+    }, [ref])
+}
+
+function HeaderUnit() {
+    const ref = useRef<HTMLModElement>(null)
+    useAdPush(ref)
+    return (
+        <aside aria-label="Advertisements" data-header-ad className="mx-auto w-full max-w-screen-xl px-4 py-5 text-center">
+            <p className="mb-2 text-[10px] uppercase tracking-widest text-slate-500">Advertisements</p>
+            <ins ref={ref} className="adsbygoogle block h-[50px] w-full sm:h-[90px]"
+                data-ad-client="ca-pub-4573815949018090" data-ad-slot="8726422424" />
+        </aside>
+    )
+}
+
+export function HeaderAd() {
+    const path = usePathname()
+    if (/^\/(?:admin|api|auth|login|register)(?:\/|$)/.test(path)) return null
+    return <HeaderUnit key={path} />
 }
 
 /** Display Ad — auto-format, full-width responsive */

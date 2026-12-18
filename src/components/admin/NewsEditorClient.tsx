@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { createClient } from '@/lib/supabase/client'
+import { api } from '@/lib/client-api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -21,7 +21,7 @@ const schema = z.object({
     slug: z.string().min(3).regex(/^[a-z0-9-]+$/, 'Slug must be lowercase with hyphens'),
     excerpt: z.string().optional(),
     content: z.string().min(50, 'Content must be at least 50 characters'),
-    cover_image: z.string().url().optional().or(z.literal('')),
+    cover_image: z.string().optional().or(z.literal('')),
     cover_alt: z.string().optional(),
     meta_title: z.string().optional(),
     meta_description: z.string().max(160).optional(),
@@ -60,35 +60,22 @@ export function NewsEditorClient({ article, categories, sports, categoryId, spor
 
     async function onSubmit(data: FormData) {
         startTransition(async () => {
-            const supabase = createClient()
-            const { data: { user } } = await supabase.auth.getUser()
-            if (!user) { toast.error('Not authenticated'); return }
-
             const payload = {
                 ...data,
                 category_id: selectedCategoryId || null,
                 sport_id: selectedSportId || null,
-                author_id: user.id,
                 published_at: data.status === 'published' ? new Date().toISOString() : null,
             }
 
-            let error
-            if (article?.id) {
-                const res = await supabase.from('news').update(payload).eq('id', article.id)
-                error = res.error
-            } else {
-                const res = await supabase.from('news').insert(payload)
-                error = res.error
-            }
-
-            if (error) {
-                toast.error(error.message)
-            } else {
+            try {
+                await api(article?.id ? `/api/admin/blogs/${article.id}` : '/api/admin/blogs', {
+                    method: article?.id ? 'PUT' : 'POST', body: JSON.stringify(payload),
+                })
                 toast.success(article?.id ? 'Article updated!' : 'Article created!')
                 router.push(redirectPath)
                 router.refresh()
+            } catch (error) { toast.error(error instanceof Error ? error.message : 'Save failed') }
 
-            }
         })
     }
 

@@ -1,7 +1,8 @@
+import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import Image from 'next/image'
-import { getPublicClient } from '@/lib/supabase/public'
+import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
 
@@ -12,9 +13,9 @@ interface PageParams {
 export const revalidate = 600
 
 async function _fetchPage(slug: string) {
-    const supabase = getPublicClient()
-    const { data, error } = await supabase
-        .from('custom_pages')
+
+    const { data, error } = await database
+        .table('custom_pages')
         .select('id, title, slug, page_title, meta_title, meta_description, banner_image, html_content, status, created_at, updated_at')
         .eq('slug', slug)
         .eq('status', 'published')
@@ -33,6 +34,7 @@ const getPage = cache(async (slug: string) => {
 })
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
+    await connection()
     const { slug } = await params
     const page = await getPage(slug)
 
@@ -61,6 +63,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
 }
 
 export default async function CustomPage({ params }: PageParams) {
+    await connection()
     const { slug } = await params
     const page = await getPage(slug)
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createToken } from '@/lib/auth'
+import { database } from '@/lib/db-query'
+import { createToken, sessionResponse } from '@/lib/auth'
 import bcrypt from 'bcryptjs'
 
 export async function POST(request: Request) {
@@ -15,16 +15,16 @@ export async function POST(request: Request) {
       )
     }
 
-    const supabase = await createClient()
+
 
     // Find user by email
-    const { data: user, error: fetchError } = await supabase
-      .from('profiles')
-      .select('id, email, username, display_name, role, password_hash, avatar_url')
+    const { data: user, error: fetchError } = await database
+      .table('profiles')
+      .select('id, email, username, display_name, role, password_hash, avatar_url, is_banned')
       .eq('email', email.toLowerCase())
       .single()
 
-    if (fetchError || !user) {
+    if (fetchError || !user || user.is_banned) {
       return NextResponse.json(
         { error: 'Invalid email or password' },
         { status: 401 }
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
       role: user.role,
     })
 
-    return NextResponse.json({
+    return sessionResponse({
       message: 'Login successful',
       token,
       user: {
@@ -67,7 +67,7 @@ export async function POST(request: Request) {
         avatar_url: user.avatar_url,
         role: user.role,
       },
-    })
+    }, token)
   } catch (err: any) {
     console.error('Signin error:', err)
     return NextResponse.json(

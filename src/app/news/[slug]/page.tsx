@@ -1,3 +1,4 @@
+import { connection } from 'next/server'
 import { getNewsBySlug, getRelatedNews } from '@/lib/api/news'
 import { redirect } from 'next/navigation'
 import Image from 'next/image'
@@ -9,6 +10,7 @@ import { DisplayAd, InArticleAd, MultiplexAd } from '@/components/ads/AdSenseSlo
 interface Props { params: Promise<{ slug: string }> }
 
 export default async function NewsDetailPage({ params }: Props) {
+    await connection()
   const { slug } = await params
   const article = await getNewsBySlug(slug)
 

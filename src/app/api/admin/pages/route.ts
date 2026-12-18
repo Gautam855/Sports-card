@@ -1,5 +1,6 @@
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { database } from '@/lib/db-query'
 import { verifyAdmin } from '@/lib/api/admin-auth'
 
 // GET /api/admin/pages — List custom pages with pagination, search & filters
@@ -10,7 +11,7 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: auth.error }, { status: auth.status })
         }
 
-        const supabase = await createClient()
+
         const { searchParams } = new URL(req.url)
 
         const all = searchParams.get('all') === 'true'
@@ -18,9 +19,9 @@ export async function GET(req: NextRequest) {
 
         // 1. Always fetch overall statistics across all pages in the table
         const [totalRes, publishedRes, draftRes] = await Promise.all([
-            supabase.from('custom_pages').select('*', { count: 'exact', head: true }),
-            supabase.from('custom_pages').select('*', { count: 'exact', head: true }).eq('status', 'published'),
-            supabase.from('custom_pages').select('*', { count: 'exact', head: true }).eq('status', 'draft'),
+            database.table('custom_pages').select('*', { count: 'exact', head: true }),
+            database.table('custom_pages').select('*', { count: 'exact', head: true }).eq('status', 'published'),
+            database.table('custom_pages').select('*', { count: 'exact', head: true }).eq('status', 'draft'),
         ])
 
         const stats = {
@@ -35,8 +36,8 @@ export async function GET(req: NextRequest) {
             let from = 0
             const CHUNK_SIZE = 1000
             while (true) {
-                const { data, error } = await supabase
-                    .from('custom_pages')
+                const { data, error } = await database
+                    .table('custom_pages')
                     .select('id, title, slug, status, meta_title, meta_description, page_title, banner_image, created_by, created_at, updated_at')
                     .order('created_at', { ascending: false })
                     .range(from, from + CHUNK_SIZE - 1)
@@ -60,8 +61,8 @@ export async function GET(req: NextRequest) {
         const search = searchParams.get('search')?.trim() || ''
         const status = searchParams.get('status')?.trim() || 'all'
 
-        let query = supabase
-            .from('custom_pages')
+        let query = database
+            .table('custom_pages')
             .select('id, title, slug, status, meta_title, meta_description, page_title, banner_image, created_by, created_at, updated_at', { count: 'exact' })
 
         if (status === 'published' || status === 'draft') {
@@ -69,11 +70,11 @@ export async function GET(req: NextRequest) {
         }
 
         if (search) {
-            // Strip characters that break PostgREST or() filter syntax: %, _, ,, (, ), "
+            // Strip characters that break search wildcard syntax: %, _, ,, (, ), "
             const cleanSearch = search.replace(/[%_,()"]/g, ' ').trim()
             if (cleanSearch) {
                 const pattern = `%${cleanSearch}%`
-                query = query.or(`title.ilike.${pattern},slug.ilike.${pattern}`)
+                query = query.whereAny([['title', 'ILIKE', pattern], ['slug', 'ILIKE', pattern]])
             }
         }
 
@@ -126,11 +127,11 @@ export async function POST(req: NextRequest) {
             )
         }
 
-        const supabase = await createClient()
+
 
         // Check for duplicate slug
-        const { data: existing } = await supabase
-            .from('custom_pages')
+        const { data: existing } = await database
+            .table('custom_pages')
             .select('id')
             .eq('slug', slug)
             .maybeSingle()
@@ -139,8 +140,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'A page with this slug already exists' }, { status: 409 })
         }
 
-        const { data, error } = await supabase
-            .from('custom_pages')
+        const { data, error } = await database
+            .table('custom_pages')
             .insert({
                 title,
                 slug,
@@ -157,6 +158,7 @@ export async function POST(req: NextRequest) {
 
         if (error) throw error
 
+        revalidateTag('pages', { expire: 0 })
         return NextResponse.json({ page: data }, { status: 201 })
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to create page'

@@ -3,7 +3,9 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
-import { createClient } from '@/lib/supabase/client'
+import Link from 'next/link'
+import { api } from '@/lib/client-api'
+import { useAuth } from '@/components/providers/AuthProvider'
 import { User, Send, ThumbsUp, MoreVertical, Reply, MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -17,94 +19,50 @@ interface CommentSectionProps {
 }
 
 export function CommentSection({ contentId, contentType }: CommentSectionProps) {
-    const supabase = createClient()
+    const { user } = useAuth()
     const [comments, setComments] = useState<Comment[]>([])
-    const [user, setUser] = useState<Profile | null>(null)
     const [body, setBody] = useState('')
     const [replyTo, setReplyTo] = useState<string | null>(null)
     const [loading, setLoading] = useState(true)
     const [submitting, setSubmitting] = useState(false)
 
     useEffect(() => {
-        async function init() {
-            const { data: { user: authUser } } = await supabase.auth.getUser()
-            if (authUser) {
-                const { data: profile } = await supabase.from('profiles').select('*').eq('id', authUser.id).single()
-                setUser(profile)
-            }
-
-            const { data } = await supabase
-                .from('comments')
-                .select('*, user:profiles(id,username,display_name,avatar_url)')
-                .eq('content_id', contentId)
-                .eq('content_type', contentType)
-                .is('parent_id', null)
-                .eq('is_hidden', false)
-                .order('created_at', { ascending: false })
-                .limit(50)
-
-            setComments((data ?? []) as unknown as Comment[])
-            setLoading(false)
+        const controller = new AbortController()
+        async function refresh() {
+            if (document.hidden) return
+            try {
+                const rows = await api<Comment[]>(`/api/blog/comments?articleId=${encodeURIComponent(contentId)}`, { signal: controller.signal })
+                setComments(rows)
+            } catch { /* The next poll retries transient failures. */ }
+            finally { if (!controller.signal.aborted) setLoading(false) }
         }
-        init()
-
-        // Realtime subscription
-        const channel = supabase
-            .channel(`comments-${contentId}`)
-            .on('postgres_changes', {
-                event: 'INSERT',
-                schema: 'public',
-                table: 'comments',
-                filter: `content_id=eq.${contentId}`,
-            }, async (payload) => {
-                const { data: newComment } = await supabase
-                    .from('comments')
-                    .select('*, user:profiles(id,username,display_name,avatar_url)')
-                    .eq('id', payload.new.id)
-                    .single()
-                if (newComment) {
-                    setComments(prev => [newComment as unknown as Comment, ...prev])
-                }
-            })
-            .subscribe()
-
-        return () => { supabase.removeChannel(channel) }
+        refresh()
+        const timer = setInterval(refresh, 15000)
+        return () => { controller.abort(); clearInterval(timer) }
     }, [contentId, contentType])
 
     async function handleSubmit() {
-        if (!user) {
-            toast.error('Please sign in to comment')
-            return
-        }
+        if (!user) { toast.error('Please sign in to comment'); return }
         if (!body.trim()) return
-
+        const temporaryId = crypto.randomUUID()
+        const text = body.trim()
         setSubmitting(true)
-        const { error } = await supabase.from('comments').insert({
-            user_id: user.id,
-            content_id: contentId,
-            content_type: contentType,
-            parent_id: replyTo,
-            body: body.trim(),
-        })
-
-        if (error) {
+        setComments(previous => [{ id: temporaryId, content: text, body: text, content_id: contentId, content_type: contentType, user_id: user.id, user, created_at: new Date().toISOString() }, ...previous])
+        try {
+            const saved = await api<Comment>('/api/blog/comments', { method: 'POST', body: JSON.stringify({ articleId: contentId, body: text, parentId: replyTo }) })
+            setComments(previous => [saved, ...previous.filter(c => c.id !== temporaryId && c.id !== saved.id)])
+            setBody(''); setReplyTo(null)
+        } catch {
+            setComments(previous => previous.filter(c => c.id !== temporaryId))
             toast.error('Failed to post comment')
-        } else {
-            setBody('')
-            setReplyTo(null)
-            toast.success('Comment posted!')
-        }
-        setSubmitting(false)
+        } finally { setSubmitting(false) }
     }
-
     async function handleLike(commentId: string) {
         if (!user) { toast.error('Sign in to like'); return }
-        await supabase.from('reactions').upsert({
-            user_id: user.id,
-            content_id: commentId,
-            content_type: 'comment',
-        })
-        setComments(prev => prev.map(c => c.id === commentId ? { ...c, likes: (c.likes ?? 0) + 1 } : c))
+        try {
+            const result = await api<{ likes: number }>('/api/reactions', { method: 'POST', body: JSON.stringify({ contentId: commentId, contentType: 'comment' }) })
+            setComments(previous => previous.map(c => c.id === commentId ? { ...c, likes: result.likes } : c))
+        } catch { toast.error('Unable to like comment') }
     }
 
     return (
@@ -155,7 +113,7 @@ export function CommentSection({ contentId, contentType }: CommentSectionProps) 
                     <div className="flex items-center justify-between">
                         <span className="text-muted-foreground text-sm">Sign in to join the conversation</span>
                         <Button asChild size="sm">
-                            <a href="/login">Sign In</a>
+                            <Link href="/login">Sign In</Link>
                         </Button>
                     </div>
                 )}

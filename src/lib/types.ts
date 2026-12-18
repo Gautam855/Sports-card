@@ -73,6 +73,7 @@ export interface Profile {
 export interface Comment {
   id: string;
   content: string;
+  body?: string;
   content_id: string;
   content_type: string;
   user_id: string;

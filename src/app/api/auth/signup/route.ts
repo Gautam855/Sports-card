@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
-import { createToken } from '@/lib/auth'
+import { database } from '@/lib/db-query'
+import { createToken, sessionResponse } from '@/lib/auth'
 import bcrypt from 'bcryptjs'
 
 export async function POST(request: Request) {
@@ -15,18 +15,18 @@ export async function POST(request: Request) {
       )
     }
 
-    if (password.length < 6) {
+    if (typeof email !== 'string' || typeof username !== 'string' || typeof password !== 'string' || password.length < 6) {
       return NextResponse.json(
         { error: 'Password must be at least 6 characters' },
         { status: 400 }
       )
     }
 
-    const supabase = await createClient()
+
 
     // Check if email already exists
-    const { data: existingEmail } = await supabase
-      .from('profiles')
+    const { data: existingEmail } = await database
+      .table('profiles')
       .select('id')
       .eq('email', email.toLowerCase())
       .single()
@@ -39,8 +39,8 @@ export async function POST(request: Request) {
     }
 
     // Check if username already exists
-    const { data: existingUsername } = await supabase
-      .from('profiles')
+    const { data: existingUsername } = await database
+      .table('profiles')
       .select('id')
       .eq('username', username.toLowerCase())
       .single()
@@ -56,8 +56,8 @@ export async function POST(request: Request) {
     const password_hash = await bcrypt.hash(password, 12)
 
     // Insert the user into profiles table
-    const { data: newUser, error: insertError } = await supabase
-      .from('profiles')
+    const { data: newUser, error: insertError } = await database
+      .table('profiles')
       .insert({
         email: email.toLowerCase(),
         username: username.toLowerCase(),
@@ -68,11 +68,11 @@ export async function POST(request: Request) {
       .select('id, email, username, display_name, role')
       .single()
 
-    if (insertError) {
+    if (insertError || !newUser) {
       console.error('Signup insert error:', insertError)
       return NextResponse.json(
-        { error: insertError.message },
-        { status: 500 }
+        { error: insertError?.code === '23505' ? 'Email or username already exists' : 'Unable to create account' },
+        { status: insertError?.code === '23505' ? 409 : 500 }
       )
     }
 
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
       role: newUser.role,
     })
 
-    return NextResponse.json({
+    return sessionResponse({
       message: 'Account created successfully',
       token,
       user: {
@@ -94,7 +94,7 @@ export async function POST(request: Request) {
         display_name: newUser.display_name,
         role: newUser.role,
       },
-    })
+    }, token)
   } catch (err: any) {
     console.error('Signup error:', err)
     return NextResponse.json(

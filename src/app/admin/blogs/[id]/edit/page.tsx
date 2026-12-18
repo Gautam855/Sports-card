@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { createClient } from '@/lib/supabase/client'
+import { api } from '@/lib/client-api'
 import { BlogEditorClient } from '@/components/admin/BlogEditorClient'
 import { Loader2 } from 'lucide-react'
 
@@ -16,20 +16,12 @@ export default function EditBlogPage() {
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        const supabase = createClient()
-
-        Promise.all([
-            supabase.from('news').select('*').eq('id', id).single(),
-            supabase.from('news_categories').select('id, name').order('name'),
-        ]).then(([articleRes, categoriesRes]) => {
-            if (articleRes.error || !articleRes.data) {
-                router.push('/admin/blogs')
-                return
-            }
-            setArticle(articleRes.data)
-            setCategories(categoriesRes.data ?? [])
-            setLoading(false)
-        })
+        Promise.all([api(`/api/admin/blogs/${id}`), api('/api/categories')])
+            .then(([articleRes, categoriesRes]) => {
+                setArticle(articleRes.article)
+                setCategories(categoriesRes.categories)
+                setLoading(false)
+            }).catch(() => router.push('/admin/blogs'))
     }, [id, router])
 
     if (loading) {

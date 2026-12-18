@@ -1,33 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cookies } from 'next/headers'
-import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { database } from '@/lib/db-query'
 import { verifyAdmin } from '@/lib/api/admin-auth'
-
-function createAdminClient() {
-    return createSupabaseClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!
-    )
-}
-
-async function getSupabase() {
-    const cookieStore = await cookies()
-    return createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-            cookies: {
-                getAll() { return cookieStore.getAll() },
-                setAll(cookiesToSet: any[]) {
-                    cookiesToSet.forEach(({ name, value, options }) => {
-                        try { cookieStore.set(name, value, options) } catch {}
-                    })
-                },
-            },
-        }
-    )
-}
 
 /**
  * GET /api/merchandise — List merchandise with optional filters
@@ -44,10 +17,10 @@ export async function GET(req: NextRequest) {
         const category = searchParams.get('category')
         const limit = parseInt(searchParams.get('limit') || '50')
 
-        const supabase = await getSupabase()
 
-        let query = supabase
-            .from('merchandise')
+
+        let query = database
+            .table('merchandise')
             .select('*')
             .order('display_order', { ascending: true })
             .order('created_at', { ascending: false })
@@ -56,7 +29,8 @@ export async function GET(req: NextRequest) {
         if (sport && sport !== 'all') query = query.eq('sport', sport)
         if (brand && brand !== 'all') query = query.eq('brand', brand)
         if (category && category !== 'all') query = query.eq('category', category)
-        if (active === 'true') query = query.eq('is_active', true)
+        const admin = active !== 'true' ? await verifyAdmin(req) : null
+        if (active === 'true' || !admin || 'error' in admin) query = query.eq('is_active', true)
         if (featured === 'true') query = query.eq('featured', true)
         if (placement) query = query.contains('placements', [placement])
 
@@ -85,7 +59,7 @@ export async function POST(req: NextRequest) {
         }
 
         const body = await req.json()
-        const supabase = createAdminClient()
+
 
         const item = {
             name: body.name,
@@ -105,8 +79,8 @@ export async function POST(req: NextRequest) {
             tags: body.tags || [],
         }
 
-        const { data, error } = await supabase
-            .from('merchandise')
+        const { data, error } = await database
+            .table('merchandise')
             .insert(item)
             .select()
             .single()
@@ -138,9 +112,9 @@ export async function PUT(req: NextRequest) {
             return NextResponse.json({ error: 'Missing item id' }, { status: 400 })
         }
 
-        const supabase = createAdminClient()
-        const { data, error } = await supabase
-            .from('merchandise')
+
+        const { data, error } = await database
+            .table('merchandise')
             .update({ ...updates, updated_at: new Date().toISOString() })
             .eq('id', id)
             .select()
@@ -173,9 +147,9 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: 'Missing item id' }, { status: 400 })
         }
 
-        const supabase = createAdminClient()
-        const { error } = await supabase
-            .from('merchandise')
+
+        const { error } = await database
+            .table('merchandise')
             .delete()
             .eq('id', id)
 

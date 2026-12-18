@@ -1,0 +1,17 @@
+node_modules
+.next
+.git
+.env
+.env.*
+!.env.example
+storage
+backups
+migration-export
+supabase
+supabase*.sql
+scratch
+tests
+*.tsbuildinfo
+.DS_Store
+npm-debug.log*
+deploy

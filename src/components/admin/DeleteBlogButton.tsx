@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Trash2, Loader2 } from 'lucide-react'
-import { createClient } from '@/lib/supabase/client'
+import { api } from '@/lib/client-api'
 import { toast } from 'sonner'
 import { useRouter } from 'next/navigation'
 
@@ -21,9 +21,9 @@ export function DeleteBlogButton({ id, title, onDeleted }: Props) {
 
         setIsDeleting(true)
         try {
-            const supabase = createClient()
-            const { error } = await supabase.from('news').delete().eq('id', id)
-
+            let error: Error | null = null
+            try { await api(`/api/admin/blogs/${id}`, { method: 'DELETE' }) }
+            catch (caught) { error = caught instanceof Error ? caught : new Error('Delete failed') }
             if (error) {
                 toast.error(error.message)
             } else {

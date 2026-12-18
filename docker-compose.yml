@@ -1,0 +1,115 @@
+name: sports-media-platform
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sports}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sports}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+    command:
+      - postgres
+      - -c
+      - shared_buffers=1GB
+      - -c
+      - effective_cache_size=4GB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - max_connections=50
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - log_min_duration_statement=1000
+    shm_size: 256mb
+    mem_limit: 3g
+    cpus: 1.25
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    logging: *logging
+    networks: [backend]
+  app:
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://www.sportslnv.com}
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL with postgres as the host}
+      JWT_SECRET: ${JWT_SECRET:?Set a strong JWT_SECRET in .env}
+      STORAGE_ROOT: /app/storage
+      PG_POOL_MAX: ${PG_POOL_MAX:-10}
+      NODE_OPTIONS: --max-old-space-size=2048
+    volumes:
+      - storage:/app/storage
+      - next-cache:/app/.next/cache
+    depends_on:
+      postgres: { condition: service_healthy }
+    mem_limit: 3g
+    cpus: 1.5
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 10s
+      start_period: 45s
+      retries: 5
+    logging: *logging
+    networks: [backend, frontend]
+  tools:
+    profiles: [tools]
+    build:
+      context: .
+      target: tooling
+    env_file: .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      STORAGE_ROOT: /app/storage
+    volumes:
+      - ./migration-export:/migration-export
+      - storage:/app/storage
+    networks: [backend, frontend]
+  nginx:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:80"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - storage:/app/storage:ro
+    depends_on:
+      app: { condition: service_healthy }
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    logging: *logging
+    networks: [frontend]
+volumes:
+  postgres-data:
+  storage:
+  next-cache:
+networks:
+  backend:
+    internal: true
+  frontend:

@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getPublicClient } from '@/lib/supabase/public'
+import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
 
 const getActiveScripts = unstable_cache(
     async () => {
-        const supabase = getPublicClient()
-        const { data, error } = await supabase
-            .from('site_scripts')
+
+        const { data, error } = await database
+            .table('site_scripts')
             .select('id, slug, script_type, placement, content, src, attributes, pages, exclude_pages, loading_strategy, priority')
             .eq('is_active', true)
             .order('priority', { ascending: true })
@@ -38,3 +38,5 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ scripts: [] })
     }
 }
+
+export const dynamic = 'force-dynamic'

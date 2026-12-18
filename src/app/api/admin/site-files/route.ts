@@ -1,114 +1,39 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { verifyAdmin } from '@/lib/api/admin-auth'
-import { createClient } from '@/lib/supabase/server'
-
-const BUCKET = 'site-files'
-const ALLOWED_EXTENSIONS = ['.html', '.txt', '.xml', '.json']
-
-/**
- * GET /api/admin/site-files — List all verification/SEO files
- */
-export async function GET(req: NextRequest) {
-    try {
-        const auth = await verifyAdmin(req)
-        if ('error' in auth) {
-            return NextResponse.json({ error: auth.error }, { status: auth.status })
-        }
-
-        const supabase = await createClient()
-        const { data, error } = await supabase.storage.from(BUCKET).list('', {
-            limit: 100,
-            sortBy: { column: 'name', order: 'asc' }
-        })
-
-        if (error) throw error
-        const files = (data || []).map(f => f.name)
-
-        return NextResponse.json({ files })
-    } catch (err: any) {
-        return NextResponse.json({ error: err?.message ?? 'Failed to list files' }, { status: 500 })
-    }
+import { storagePath, storageRoot } from '@/lib/storage'
+import { mkdir, readdir, writeFile, rename, unlink } from 'node:fs/promises'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+const validName = (name: string) => /^[a-zA-Z0-9][a-zA-Z0-9._-]*\.(html|txt|xml|json)$/.test(name)
+export async function GET(req: Request) {
+    const auth = await verifyAdmin(req)
+    if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
+    await mkdir(path.join(storageRoot, 'site-files'), { recursive: true })
+    const entries = await readdir(path.join(storageRoot, 'site-files'), { withFileTypes: true })
+    return NextResponse.json({ files: entries.filter(f => f.isFile() && validName(f.name)).map(f => f.name).sort() })
 }
-
-/**
- * POST /api/admin/site-files — Upload a verification file
- */
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
     try {
         const auth = await verifyAdmin(req)
-        if ('error' in auth) {
-            return NextResponse.json({ error: auth.error }, { status: auth.status })
-        }
-
-        const formData = await req.formData()
-        const file = formData.get('file') as File | null
-
-        if (!file) {
-            return NextResponse.json({ error: 'No file provided' }, { status: 400 })
-        }
-
-        // Validate extension
-        const ext = '.' + (file.name.split('.').pop() || '').toLowerCase()
-        if (!ALLOWED_EXTENSIONS.includes(ext)) {
-            return NextResponse.json(
-                { error: `Invalid file type. Allowed: ${ALLOWED_EXTENSIONS.join(', ')}` },
-                { status: 400 }
-            )
-        }
-
-        // Validate size (max 100KB)
-        if (file.size > 100 * 1024) {
-            return NextResponse.json({ error: 'File too large. Max 100KB.' }, { status: 400 })
-        }
-
-        // Sanitize filename
-        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '')
-        if (!safeName) {
-            return NextResponse.json({ error: 'Invalid filename' }, { status: 400 })
-        }
-
-        const arrayBuffer = await file.arrayBuffer()
-        const buffer = new Uint8Array(arrayBuffer)
-
-        const supabase = await createClient()
-        const { error } = await supabase.storage.from(BUCKET).upload(safeName, buffer, {
-            contentType: file.type || 'text/html',
-            upsert: true,
-        })
-
-        if (error) throw error
-
-        return NextResponse.json({ filename: safeName, size: file.size }, { status: 201 })
-    } catch (err: any) {
-        return NextResponse.json({ error: err?.message ?? 'Upload failed' }, { status: 500 })
-    }
+        if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
+        const file = (await req.formData()).get('file')
+        if (!(file instanceof File)) return NextResponse.json({ error: 'No file provided' }, { status: 400 })
+        if (!validName(file.name)) return NextResponse.json({ error: 'Invalid filename or file type. Allowed: .html, .txt, .xml, .json' }, { status: 400 })
+        if (file.size > 100 * 1024) return NextResponse.json({ error: 'File too large. Max 100KB.' }, { status: 400 })
+        const destination = await storagePath('site-files', [file.name], true)
+        const temporary = destination + '.' + randomUUID() + '.tmp'
+        await writeFile(temporary, new Uint8Array(await file.arrayBuffer()), { flag: 'wx', mode: 0o644 })
+        await rename(temporary, destination)
+        return NextResponse.json({ filename: file.name, size: file.size }, { status: 201 })
+    } catch { return NextResponse.json({ error: 'Upload failed' }, { status: 500 }) }
 }
-
-/**
- * DELETE /api/admin/site-files — Delete a verification file
- */
-export async function DELETE(req: NextRequest) {
+export async function DELETE(req: Request) {
     try {
         const auth = await verifyAdmin(req)
-        if ('error' in auth) {
-            return NextResponse.json({ error: auth.error }, { status: auth.status })
-        }
-
-        const { searchParams } = new URL(req.url)
-        const filename = searchParams.get('filename')
-
-        if (!filename) {
-            return NextResponse.json({ error: 'Filename is required' }, { status: 400 })
-        }
-
-        const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '')
-
-        const supabase = await createClient()
-        const { error } = await supabase.storage.from(BUCKET).remove([safeName])
-
-        if (error) throw error
+        if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
+        const filename = new URL(req.url).searchParams.get('filename')
+        if (!filename || !validName(filename)) return NextResponse.json({ error: 'Invalid filename' }, { status: 400 })
+        await unlink(await storagePath('site-files', [filename]))
         return NextResponse.json({ success: true })
-    } catch (err: any) {
-        return NextResponse.json({ error: err?.message ?? 'Delete failed' }, { status: 500 })
-    }
+    } catch { return NextResponse.json({ error: 'Delete failed' }, { status: 500 }) }
 }

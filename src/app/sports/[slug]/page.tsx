@@ -1,10 +1,11 @@
+import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getNews, getRealTimeNews } from '@/lib/api/news'
 import { NewsCard } from '@/components/news/NewsCard'
 import { BlogCard } from '@/components/blog/BlogCard'
-import { getPublicClient } from '@/lib/supabase/public'
+import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
 import type { News } from '@/lib/types'
@@ -147,9 +148,9 @@ interface PageProps {
 }
 
 async function _fetchCategoryBySlug(slug: string) {
-    const supabase = getPublicClient()
-    const { data } = await supabase
-        .from('news_categories')
+
+    const { data } = await database
+        .table('news_categories')
         .select('id, name, slug, color, description, emoji, faqs, meta_title, meta_description')
         .eq('slug', slug)
         .maybeSingle()
@@ -165,6 +166,7 @@ const getCategoryBySlug = cache(async (slug: string) => {
 })
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+    await connection()
     const { slug } = await params
     const sport = SPORTS[slug]
     const category = await getCategoryBySlug(slug)
@@ -206,6 +208,7 @@ function dedupeArticles(articles: News[]): News[] {
 export const revalidate = 300
 
 export default async function SportCategoryPage({ params }: PageProps) {
+    await connection()
     const { slug } = await params
     const sport = SPORTS[slug]
     const category = await getCategoryBySlug(slug)

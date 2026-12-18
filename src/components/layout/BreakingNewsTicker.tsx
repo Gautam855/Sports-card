@@ -1,7 +1,9 @@
+import { connection } from 'next/server'
 import { getBreakingNews } from '@/lib/api/news'
 import Link from 'next/link'
 
 export async function BreakingNewsTicker() {
+    await connection()
     let news: { id: string; title: string; slug: string }[] = []
 
     try {

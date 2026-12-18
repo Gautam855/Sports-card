@@ -1,9 +1,10 @@
+import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getNews, getRealTimeNews } from '@/lib/api/news'
 import { NewsCard } from '@/components/news/NewsCard'
-import { getPublicClient } from '@/lib/supabase/public'
+import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
 import type { News } from '@/lib/types'
 import { TeamPlayersSection } from '@/components/blog/TeamPlayersSection'
@@ -102,6 +103,7 @@ const SPORTS: Record<string, {
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+    await connection()
     const { slug } = await params
     const sport = SPORTS[slug]
     if (!sport) return { title: 'Sport Not Found' }
@@ -120,9 +122,9 @@ export function generateStaticParams() {
 const getCategoryIdBySlug = (slug: string): Promise<string | undefined> => {
     return unstable_cache(
         async () => {
-            const supabase = getPublicClient()
-            const { data } = await supabase
-                .from('news_categories')
+
+            const { data } = await database
+                .table('news_categories')
                 .select('id')
                 .eq('slug', slug)
                 .maybeSingle()
@@ -146,6 +148,7 @@ function dedupeArticles(articles: News[]): News[] {
 export const revalidate = 300
 
 export default async function SportPage({ params }: { params: Promise<{ slug: string }> }) {
+    await connection()
     const { slug } = await params
     const sport = SPORTS[slug]
     if (!sport) notFound()

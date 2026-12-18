@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { database } from '@/lib/db-query'
 import { NextResponse } from 'next/server'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.sportslnv.com'
@@ -14,21 +14,21 @@ function url(path: string, lastmod?: string, priority = 0.7, changefreq = 'weekl
 }
 
 export async function GET() {
-    const supabase = await createClient()
+
 
     // 1. Fetch published news articles (in chunks to bypass 1000 row limit)
     const news: { slug: string; updated_at?: string }[] = []
     let newsFrom = 0
     while (true) {
-        const { data, error } = await supabase
-            .from('news')
+        const { data, error } = await database
+            .table('news')
             .select('slug,updated_at')
             .eq('status', 'published')
             .order('updated_at', { ascending: false })
             .range(newsFrom, newsFrom + 999)
 
         if (error || !data || data.length === 0) break
-        news.push(...data)
+        news.push(...data.map(row => ({ slug: row.slug, updated_at: row.updated_at })))
         if (data.length < 1000) break
         newsFrom += 1000
     }
@@ -37,15 +37,15 @@ export async function GET() {
     const customPages: { slug: string; updated_at?: string }[] = []
     let pageFrom = 0
     while (true) {
-        const { data, error } = await supabase
-            .from('custom_pages')
+        const { data, error } = await database
+            .table('custom_pages')
             .select('slug,updated_at')
             .eq('status', 'published')
             .order('updated_at', { ascending: false })
             .range(pageFrom, pageFrom + 999)
 
         if (error || !data || data.length === 0) break
-        customPages.push(...data)
+        customPages.push(...data.map(row => ({ slug: row.slug, updated_at: row.updated_at })))
         if (data.length < 1000) break
         pageFrom += 1000
     }
@@ -93,3 +93,5 @@ export async function GET() {
         },
     })
 }
+
+export const dynamic = 'force-dynamic'

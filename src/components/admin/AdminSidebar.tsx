@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
-import { createClient } from '@/lib/supabase/client'
+import { useAuth } from '@/components/providers/AuthProvider'
 import { useRouter } from 'next/navigation'
 
 const NAV_ITEMS = [
@@ -34,10 +34,10 @@ interface AdminSidebarProps {
 export function AdminSidebar({ profile }: AdminSidebarProps) {
     const pathname = usePathname()
     const router = useRouter()
+    const { logout } = useAuth()
 
     async function handleLogout() {
-        const supabase = createClient()
-        await supabase.auth.signOut()
+        await logout()
         router.push('/')
     }
 

@@ -1,5 +1,6 @@
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { database } from '@/lib/db-query'
 import { verifyAdmin } from '@/lib/api/admin-auth'
 
 /**
@@ -12,9 +13,9 @@ export async function GET(req: NextRequest) {
             return NextResponse.json({ error: auth.error }, { status: auth.status })
         }
 
-        const supabase = await createClient()
-        const { data, error } = await supabase
-            .from('site_scripts')
+
+        const { data, error } = await database
+            .table('site_scripts')
             .select('*')
             .order('priority', { ascending: true })
             .order('created_at', { ascending: true })
@@ -46,9 +47,9 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Name and slug are required' }, { status: 400 })
         }
 
-        const supabase = await createClient()
-        const { data, error } = await supabase
-            .from('site_scripts')
+
+        const { data, error } = await database
+            .table('site_scripts')
             .insert({
                 name,
                 slug: slug.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest) {
             .single()
 
         if (error) throw error
+        revalidateTag('site-scripts', { expire: 0 })
         return NextResponse.json({ script: data }, { status: 201 })
     } catch (err: any) {
         return NextResponse.json(
@@ -102,15 +104,16 @@ export async function PUT(req: NextRequest) {
 
         updates.updated_at = new Date().toISOString()
 
-        const supabase = await createClient()
-        const { data, error } = await supabase
-            .from('site_scripts')
+
+        const { data, error } = await database
+            .table('site_scripts')
             .update(updates)
             .eq('id', id)
             .select()
             .single()
 
         if (error) throw error
+        revalidateTag('site-scripts', { expire: 0 })
         return NextResponse.json({ script: data })
     } catch (err: any) {
         return NextResponse.json(
@@ -137,13 +140,14 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: 'Script ID is required' }, { status: 400 })
         }
 
-        const supabase = await createClient()
-        const { error } = await supabase
-            .from('site_scripts')
+
+        const { error } = await database
+            .table('site_scripts')
             .delete()
             .eq('id', id)
 
         if (error) throw error
+        revalidateTag('site-scripts', { expire: 0 })
         return NextResponse.json({ success: true })
     } catch (err: any) {
         return NextResponse.json(

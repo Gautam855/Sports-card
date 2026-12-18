@@ -1,4 +1,5 @@
-import { getPublicClient } from '@/lib/supabase/public'
+import { availableArticleImages, availableArticleListImages } from '@/lib/article-images'
+import { database } from '@/lib/db-query'
 import type { News, NewsFilters, PaginationParams, PaginatedResponse } from '@/lib/types'
 import { getActiveKey, handleRateLimit } from './key-manager'
 import { unstable_cache } from 'next/cache'
@@ -16,12 +17,12 @@ async function _fetchNews(
     filters: NewsFilters = {},
     pagination: PaginationParams = {}
 ): Promise<PaginatedResponse<News>> {
-    const supabase = getPublicClient()
+
     const { page = 1, limit = 12, sort = 'published_at', order = 'desc' } = pagination
     const offset = (page - 1) * limit
 
-    let query = supabase
-        .from('news')
+    let query = database
+        .table('news')
         .select(`
           id, title, slug, excerpt, cover_image, cover_alt,
           views, likes, read_time_mins, published_at,
@@ -53,17 +54,18 @@ async function _fetchNews(
     }
 }
 
-export const getNews = (filters: NewsFilters = {}, pagination: PaginationParams = {}) => {
+export const getNews = async (filters: NewsFilters = {}, pagination: PaginationParams = {}) => {
     // Cache for 60 seconds across users
     const cacheKey = `news-${JSON.stringify(filters)}-${JSON.stringify(pagination)}`
-    return unstable_cache(
+    const result = await unstable_cache(
         () => _fetchNews(filters, pagination),
         [cacheKey],
         { revalidate: 60, tags: ['news'] }
     )()
+    return { ...result, data: await availableArticleListImages(result.data) }
 }
 
-/** Explicit column select — avoids fetching unused columns and reduces Supabase egress */
+/** Explicit column select — avoids fetching unused columns and reduces database traffic */
 const ARTICLE_DETAIL_SELECT = `
   id, title, slug, excerpt, content, cover_image, cover_alt, og_image,
   views, likes, read_time_mins, published_at, is_featured, is_breaking,
@@ -73,10 +75,10 @@ const ARTICLE_DETAIL_SELECT = `
 `
 
 async function _fetchNewsBySlug(slug: string): Promise<News | null> {
-    const supabase = getPublicClient()
 
-    const { data, error } = await supabase
-        .from('news')
+
+    const { data, error } = await database
+        .table('news')
         .select(ARTICLE_DETAIL_SELECT)
         .eq('slug', slug)
         .eq('status', 'published')
@@ -89,18 +91,19 @@ async function _fetchNewsBySlug(slug: string): Promise<News | null> {
 
 /** React cache deduplicates between generateMetadata and BlogDetailPage in the same request */
 export const getNewsBySlug = cache(async (slug: string): Promise<News | null> => {
-    return unstable_cache(
+    const article = await unstable_cache(
         () => _fetchNewsBySlug(slug),
         [`news-slug-${slug}`],
         { revalidate: 600, tags: ['news', `news-${slug}`] }
     )()
+    return article ? availableArticleImages(article) : null
 })
 
 async function _fetchBreakingNews(limit: number): Promise<News[]> {
-    const supabase = getPublicClient()
 
-    const { data } = await supabase
-        .from('news')
+
+    const { data } = await database
+        .table('news')
         .select(`
           id, title, slug, excerpt, cover_image, cover_alt,
           published_at,
@@ -114,19 +117,20 @@ async function _fetchBreakingNews(limit: number): Promise<News[]> {
     return (data ?? []) as unknown as News[]
 }
 
-export const getBreakingNews = (limit = 5): Promise<News[]> => {
-    return unstable_cache(
+export const getBreakingNews = async (limit = 5): Promise<News[]> => {
+    const articles = await unstable_cache(
         () => _fetchBreakingNews(limit),
         [`breaking-news-${limit}`],
         { revalidate: 120, tags: ['news'] }
     )()
+    return availableArticleListImages(articles)
 }
 
 async function _fetchFeaturedNews(limit: number): Promise<News[]> {
-    const supabase = getPublicClient()
 
-    const { data } = await supabase
-        .from('news')
+
+    const { data } = await database
+        .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
         .eq('is_featured', true)
@@ -136,21 +140,22 @@ async function _fetchFeaturedNews(limit: number): Promise<News[]> {
     return (data ?? []) as unknown as News[]
 }
 
-export const getFeaturedNews = (limit = 6): Promise<News[]> => {
-    return unstable_cache(
+export const getFeaturedNews = async (limit = 6): Promise<News[]> => {
+    const articles = await unstable_cache(
         () => _fetchFeaturedNews(limit),
         [`featured-news-${limit}`],
         { revalidate: 120, tags: ['news'] }
     )()
+    return availableArticleListImages(articles)
 }
 
 async function _fetchTrendingNews(limit: number): Promise<News[]> {
-    const supabase = getPublicClient()
+
     const cutoff = new Date()
     cutoff.setDate(cutoff.getDate() - 7)
 
-    const { data } = await supabase
-        .from('news')
+    const { data } = await database
+        .table('news')
         .select(`
           id, title, slug, cover_image, cover_alt, views, likes, published_at,
           category:news_categories(name,slug,color)
@@ -163,19 +168,20 @@ async function _fetchTrendingNews(limit: number): Promise<News[]> {
     return (data ?? []) as unknown as News[]
 }
 
-export const getTrendingNews = (limit = 8): Promise<News[]> => {
-    return unstable_cache(
+export const getTrendingNews = async (limit = 8): Promise<News[]> => {
+    const articles = await unstable_cache(
         () => _fetchTrendingNews(limit),
         [`trending-news-${limit}`],
         { revalidate: 180, tags: ['news'] }
     )()
+    return availableArticleListImages(articles)
 }
 
 async function _fetchEditorPicks(limit: number): Promise<News[]> {
-    const supabase = getPublicClient()
 
-    const { data } = await supabase
-        .from('news')
+
+    const { data } = await database
+        .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
         .eq('is_editor_pick', true)
@@ -185,12 +191,13 @@ async function _fetchEditorPicks(limit: number): Promise<News[]> {
     return (data ?? []) as unknown as News[]
 }
 
-export const getEditorPicks = (limit = 4): Promise<News[]> => {
-    return unstable_cache(
+export const getEditorPicks = async (limit = 4): Promise<News[]> => {
+    const articles = await unstable_cache(
         () => _fetchEditorPicks(limit),
         [`editor-picks-${limit}`],
         { revalidate: 180, tags: ['news'] }
     )()
+    return availableArticleListImages(articles)
 }
 
 /** Featured + editor picks + latest articles for home blog section */
@@ -227,10 +234,10 @@ export async function getHomeBlogs(
 }
 
 async function _fetchRelatedNews(newsId: string, categoryId?: string, limit = 4): Promise<News[]> {
-    const supabase = getPublicClient()
 
-    let query = supabase
-        .from('news')
+
+    let query = database
+        .table('news')
         .select('id, title, slug, cover_image, cover_alt, published_at, category:news_categories(name,slug)')
         .eq('status', 'published')
         .neq('id', newsId)
@@ -244,12 +251,13 @@ async function _fetchRelatedNews(newsId: string, categoryId?: string, limit = 4)
     return (data ?? []) as unknown as News[]
 }
 
-export const getRelatedNews = (newsId: string, categoryId?: string, limit = 4): Promise<News[]> => {
-    return unstable_cache(
+export const getRelatedNews = async (newsId: string, categoryId?: string, limit = 4): Promise<News[]> => {
+    const articles = await unstable_cache(
         () => _fetchRelatedNews(newsId, categoryId, limit),
         [`related-news-${newsId}-${categoryId || 'none'}-${limit}`],
         { revalidate: 300, tags: ['news'] }
     )()
+    return availableArticleListImages(articles)
 }
 
 function buildIlikePattern(query: string): string {
@@ -273,38 +281,38 @@ function filterArticlesInMemory(articles: News[], query: string, limit: number):
 }
 
 async function fetchRecentArticles(limit: number): Promise<News[]> {
-    const supabase = getPublicClient()
-    const { data } = await supabase
-        .from('news')
+
+    const { data } = await database
+        .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
         .order('published_at', { ascending: false })
         .limit(Math.max(limit, 40))
 
-    return (data ?? []) as unknown as News[]
+    return availableArticleListImages((data ?? []) as unknown as News[])
 }
 
 export async function searchNews(query: string, limit = 20): Promise<News[]> {
-    const supabase = getPublicClient()
+
     const trimmed = query.trim()
     if (!trimmed) return []
 
     const pattern = buildIlikePattern(trimmed)
 
-    const { data, error } = await supabase
-        .from('news')
+    const { data, error } = await database
+        .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
-        .or(`title.ilike."${pattern}",excerpt.ilike."${pattern}"`)
+        .whereAny([['title', 'ILIKE', pattern], ['excerpt', 'ILIKE', pattern]])
         .order('published_at', { ascending: false })
         .limit(limit)
 
     if (!error && data && data.length > 0) {
-        return data as unknown as News[]
+        return availableArticleListImages(data as unknown as News[])
     }
 
-    const { data: titleOnly } = await supabase
-        .from('news')
+    const { data: titleOnly } = await database
+        .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
         .ilike('title', pattern)
@@ -312,7 +320,7 @@ export async function searchNews(query: string, limit = 20): Promise<News[]> {
         .limit(limit)
 
     if (titleOnly && titleOnly.length > 0) {
-        return titleOnly as unknown as News[]
+        return availableArticleListImages(titleOnly as unknown as News[])
     }
 
     const recent = await fetchRecentArticles(limit)
@@ -323,27 +331,27 @@ export async function searchNews(query: string, limit = 20): Promise<News[]> {
 }
 
 export async function searchFeaturedBlogs(query: string, limit = 4): Promise<News[]> {
-    const supabase = getPublicClient()
+
     const trimmed = query.trim()
     if (!trimmed) return []
 
     const pattern = buildIlikePattern(trimmed)
 
-    const { data } = await supabase
-        .from('news')
+    const { data } = await database
+        .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
         .eq('is_featured', true)
-        .or(`title.ilike."${pattern}",excerpt.ilike."${pattern}"`)
+        .whereAny([['title', 'ILIKE', pattern], ['excerpt', 'ILIKE', pattern]])
         .order('published_at', { ascending: false })
         .limit(limit)
 
     if (data && data.length > 0) {
-        return data as unknown as News[]
+        return availableArticleListImages(data as unknown as News[])
     }
 
-    const { data: featuredRecent } = await supabase
-        .from('news')
+    const { data: featuredRecent } = await database
+        .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
         .eq('is_featured', true)
@@ -352,7 +360,7 @@ export async function searchFeaturedBlogs(query: string, limit = 4): Promise<New
 
     if (!featuredRecent?.length) return []
 
-    return filterArticlesInMemory(featuredRecent as unknown as News[], trimmed, limit)
+    return availableArticleListImages(filterArticlesInMemory(featuredRecent as unknown as News[], trimmed, limit))
 }
 
 export async function getRecentArticles(limit = 8): Promise<News[]> {
@@ -411,10 +419,10 @@ async function _fetchSerpApi(query: string, limit: number, _retried: boolean): P
             views: 0,
             likes: 0,
             read_time_mins: 3,
-            author: { 
+            author: {
                 id: `author-${i}`,
                 username: n.source?.name?.toLowerCase().replace(/\s+/g, '-'),
-                display_name: n.source?.name || 'News Source' 
+                display_name: n.source?.name || 'News Source'
             },
             category: { id: 'realtime', name: "Real-time", slug: 'real-time', color: '#3b82f6' },
         }))

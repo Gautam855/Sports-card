@@ -52,6 +52,7 @@ export function FeaturedHero({ articles }: { articles: News[] }) {
 
     const article = articles[currentIndex]
     if (!article) return null
+    const cover = getCoverImage(article)
 
     return (
         <section
@@ -67,40 +68,22 @@ export function FeaturedHero({ articles }: { articles: News[] }) {
                 <div className="w-full lg:w-[58%]">
                     <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
                         <div className="relative aspect-[16/10] w-full">
-                            {articles.map((a, index) => {
-                                const img = getCoverImage(a)
-                                const isCurrent = index === currentIndex
-                                return (
-                                    <Link
-                                        key={a.id || index}
-                                        {...getArticleLinkProps(a)}
-                                        className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                                            isCurrent
-                                                ? 'opacity-100 z-10'
-                                                : 'opacity-0 z-0 pointer-events-none'
-                                        }`}
-                                        aria-hidden={!isCurrent}
-                                        tabIndex={isCurrent ? 0 : -1}
-                                    >
-                                        {img ? (
-                                            <Image
-                                                src={img}
-                                                alt={a.title}
-                                                fill
-                                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 100vw, 750px"
-                                                priority={index === 0}
-                                                className="object-cover hover:scale-[1.02] transition-transform duration-500"
-                                            />
-                                        ) : (
-                                            <div className="w-full h-full flex items-center justify-center bg-slate-200">
-                                                <span className="text-5xl font-black text-slate-300">
-                                                    {a.title[0]}
-                                                </span>
-                                            </div>
-                                        )}
-                                    </Link>
-                                )
-                            })}
+                            <Link key={article.id} {...getArticleLinkProps(article)} className="absolute inset-0">
+                                {cover ? (
+                                    <Image
+                                        src={cover}
+                                        alt={article.cover_alt || article.title}
+                                        fill
+                                        sizes="(max-width: 1023px) 100vw, (max-width: 1280px) 58vw, 750px"
+                                        priority={currentIndex === 0}
+                                        className="object-cover hover:scale-[1.02] transition-transform duration-500"
+                                    />
+                                ) : (
+                                    <div className="grid h-full place-items-center bg-slate-200">
+                                        <span className="text-5xl font-black text-slate-300">{article.title[0]}</span>
+                                    </div>
+                                )}
+                            </Link>
                         </div>
                     </div>
 

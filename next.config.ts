@@ -2,13 +2,17 @@ import type { NextConfig } from 'next'
 import { legacyRedirects } from './src/lib/legacy-redirects'
 
 const nextConfig: NextConfig = {
+    output: 'standalone',
+    outputFileTracingExcludes: {
+        '*': ['./.env*', './storage/**/*', './migration-export/**/*', './backups/**/*', './tests/**/*', './scratch/**/*', './supabase/**/*'],
+    },
     // experimental features disabled — require Next.js canary
     // experimental: { ppr: true, reactCompiler: true },
     images: {
+        localPatterns: [{ pathname: '/**' }],
         remotePatterns: [
             { protocol: 'https', hostname: '**' },
             { protocol: 'http', hostname: '**' },
-            { protocol: 'https', hostname: '**.supabase.co' },
             { protocol: 'https', hostname: 'images.unsplash.com' },
         ],
 
@@ -31,21 +35,6 @@ const nextConfig: NextConfig = {
                 { key: 'X-Robots-Tag', value: 'index, follow' },
             ],
         },
-        {
-            // Optimized images — cache for 30 days on CDN + browser, stale for 7 days
-            source: '/_next/image(.*)',
-            headers: [
-                { key: 'Cache-Control', value: 'public, max-age=2592000, s-maxage=2592000, stale-while-revalidate=604800, immutable' },
-            ],
-        },
-        {
-            // Static assets (JS/CSS bundles) — immutable, cache forever
-            source: '/_next/static/(.*)',
-            headers: [
-                { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
-            ],
-        },
-
         {
             // Search API — cache for 2 minutes on CDN, stale for 5 minutes
             source: '/api/search',
@@ -70,7 +59,7 @@ const nextConfig: NextConfig = {
         return [
             { source: '/sitemap.xml', destination: '/api/sitemap' },
             { source: '/robots.txt', destination: '/api/robots' },
-            // Verification files served from Supabase Storage
+            // Verification files served from persistent local storage
             { source: '/:filename(google[a-z0-9]+\\.html)', destination: '/api/site-files/:filename' },
             { source: '/:filename(BingSiteAuth\\.xml)', destination: '/api/site-files/:filename' },
             { source: '/:filename(yandex_[a-z0-9]+\\.html)', destination: '/api/site-files/:filename' },

@@ -1,15 +1,16 @@
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
+import { connection } from 'next/server'
 import dynamic from 'next/dynamic'
 import { GeistSans } from 'geist/font/sans'
 import { Space_Grotesk } from 'next/font/google'
-import { QueryProvider } from '@/components/providers/QueryProvider'
+import { HeaderAd } from '@/components/ads/AdSenseSlot'
 import { AuthProvider } from '@/components/providers/AuthProvider'
 import { BreakingNewsTicker } from '@/components/layout/BreakingNewsTicker'
 import { Header } from '@/components/layout/Header'
 import { Footer } from '@/components/layout/Footer'
 import '../globals.css'
-import { getPublicClient } from '@/lib/supabase/public'
+import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
 
 // Lazy-loaded client components — not needed for initial paint
@@ -26,9 +27,9 @@ const spaceGrotesk = Space_Grotesk({
 const getLayoutMetaScripts = unstable_cache(
     async () => {
         try {
-            const supabase = getPublicClient()
-            const { data } = await supabase
-                .from('site_scripts')
+
+            const { data } = await database
+                .table('site_scripts')
                 .select('slug, script_type, content, attributes')
                 .eq('is_active', true)
                 .in('script_type', ['meta'])
@@ -43,8 +44,9 @@ const getLayoutMetaScripts = unstable_cache(
 )
 
 export async function generateMetadata(): Promise<Metadata> {
+    await connection()
     // Fetch dynamic meta tags from database
-    let dynamicOther: Record<string, string>[] = []
+    const dynamicOther: Record<string, string>[] = []
     let googleVerification: string | undefined = process.env.GOOGLE_SITE_VERIFICATION
     try {
         const data = await getLayoutMetaScripts()
@@ -102,7 +104,8 @@ export const viewport: Viewport = {
     themeColor: '#2563eb',
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+    await connection()
     return (
         <html
             lang="en"
@@ -115,11 +118,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
                 <link rel="dns-prefetch" href="https://googleads.g.doubleclick.net" />
                 <link rel="dns-prefetch" href="https://connect.facebook.net" />
-                <script
-                    dangerouslySetInnerHTML={{
-                        __html: `(function(){var o=console.error;console.error=function(){var a=arguments[0];if(typeof a==='string'&&(a.indexOf('adsbygoogle')!==-1||a.indexOf('TagError')!==-1))return;o.apply(console,arguments);};window.addEventListener('error',function(e){if(e&&(e.message&&(e.message.indexOf('adsbygoogle')!==-1||e.message.indexOf('TagError')!==-1)||(e.filename&&e.filename.indexOf('pagead')!==-1))){e.preventDefault();e.stopImmediatePropagation();return true;}},true);})();`,
-                    }}
-                />
             </head>
             <body className="bg-white font-sans antialiased overflow-x-hidden flex flex-col min-h-dvh" suppressHydrationWarning>
                 {/* Google Tag Manager (noscript) - rendered via innerHTML to prevent React #418 hydration mismatch */}
@@ -134,27 +132,26 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                         __html: `<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=3296516970531633&ev=PageView&noscript=1" alt="" />`,
                     }}
                 />
-                <QueryProvider>
-                    <AuthProvider>
-                        <BreakingNewsTicker />
-                        <Header />
-                        <main className="flex-1" data-google-auto-ad="false">
-                            {children}
-                        </main>
-                        <Footer />
-                        <MobileNav />
-                        <LazyToaster
-                            position="top-right"
-                            toastOptions={{
-                                classNames: {
-                                    toast: 'bg-card border-border text-foreground',
-                                    error: 'border-red-500/50',
-                                    success: 'border-green-500/50',
-                                },
-                            }}
-                        />
-                    </AuthProvider>
-                </QueryProvider>
+                <AuthProvider>
+                    <BreakingNewsTicker />
+                    <Header />
+                    <HeaderAd />
+                    <main className="flex-1" data-google-auto-ad="false">
+                        {children}
+                    </main>
+                    <Footer />
+                    <MobileNav />
+                    <LazyToaster
+                        position="top-right"
+                        toastOptions={{
+                            classNames: {
+                                toast: 'bg-card border-border text-foreground',
+                                error: 'border-red-500/50',
+                                success: 'border-green-500/50',
+                            },
+                        }}
+                    />
+                </AuthProvider>
                 <DynamicScripts />
 
                 {/* Google Tag Manager - lazyOnload stops main-thread competition during initial paint */}

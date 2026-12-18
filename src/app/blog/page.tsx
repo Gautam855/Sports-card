@@ -1,6 +1,7 @@
+import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import { getNews } from '@/lib/api/news'
-import { getPublicClient } from '@/lib/supabase/public'
+import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
 import { BlogCard } from '@/components/blog/BlogCard'
 import { Pagination } from '@/components/ui/Pagination'
@@ -42,9 +43,9 @@ interface BlogListingPageProps {
 
 const getBlogCategories = unstable_cache(
     async (): Promise<{ id: string; name: string; slug: string; color: string }[]> => {
-        const supabase = getPublicClient()
-        const res = await supabase
-            .from('news_categories')
+
+        const res = await database
+            .table('news_categories')
             .select('id, name, slug, color')
             .order('sort_order')
         return (res.data ?? []) as { id: string; name: string; slug: string; color: string }[]
@@ -54,6 +55,7 @@ const getBlogCategories = unstable_cache(
 )
 
 export default async function BlogListingPage({ searchParams }: BlogListingPageProps) {
+    await connection()
     const params = await searchParams
     const categorySlug = params.category
     const currentPage = Math.max(1, parseInt(params.page || '1', 10) || 1)

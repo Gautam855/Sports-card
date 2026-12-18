@@ -1,5 +1,7 @@
+import { verifyAdmin } from '@/lib/api/admin-auth'
+import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
-import { createClient } from '@/lib/supabase/server'
+import { database } from '@/lib/db-query'
 import { AdminStatsCards } from '@/components/admin/AdminStatsCards'
 import { AdminRecentActivity } from '@/components/admin/AdminRecentActivity'
 import { AdminCharts } from '@/components/admin/AdminCharts'
@@ -7,7 +9,8 @@ import { AdminCharts } from '@/components/admin/AdminCharts'
 export const metadata: Metadata = { title: 'Dashboard' }
 
 export default async function AdminDashboard() {
-    const supabase = await createClient()
+    const auth = await verifyAdmin()
+    if ('error' in auth) redirect('/login?redirect=/admin/dashboard')
 
     const [
         { count: totalNews },
@@ -16,11 +19,11 @@ export default async function AdminDashboard() {
         { data: recentNews },
         { data: topNews },
     ] = await Promise.all([
-        supabase.from('news').select('*', { count: 'exact', head: true }),
-        supabase.from('profiles').select('*', { count: 'exact', head: true }),
-        supabase.from('comments').select('*', { count: 'exact', head: true }),
-        supabase.from('news').select('id,title,slug,views,published_at,status').order('created_at', { ascending: false }).limit(5),
-        supabase.from('news').select('id,title,slug,views').eq('status', 'published').order('views', { ascending: false }).limit(5),
+        database.table('news').select('*', { count: 'exact', head: true }),
+        database.table('profiles').select('*', { count: 'exact', head: true }),
+        database.table('comments').select('*', { count: 'exact', head: true }),
+        database.table('news').select('id,title,slug,views,published_at,status').order('created_at', { ascending: false }).limit(5),
+        database.table('news').select('id,title,slug,views').eq('status', 'published').order('views', { ascending: false }).limit(5),
     ])
 
     const stats = {
@@ -40,8 +43,8 @@ export default async function AdminDashboard() {
             <AdminCharts />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <AdminRecentActivity title="Recently Added" items={recentNews ?? []} showViews />
-                <AdminRecentActivity title="Most Viewed" items={topNews ?? []} showViews />
+                <AdminRecentActivity title="Recently Added" items={(recentNews ?? []).map(row => ({ ...row, id: row.id, title: row.title, slug: row.slug }))} showViews />
+                <AdminRecentActivity title="Most Viewed" items={(topNews ?? []).map(row => ({ ...row, id: row.id, title: row.title, slug: row.slug }))} showViews />
             </div>
         </div>
     )

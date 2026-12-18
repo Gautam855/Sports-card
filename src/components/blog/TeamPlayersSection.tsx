@@ -1,6 +1,7 @@
+import { connection } from 'next/server'
 import Link from 'next/link'
 import Image from 'next/image'
-import { getPublicClient } from '@/lib/supabase/public'
+import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
 import { Users, ExternalLink, Sparkles } from 'lucide-react'
 
@@ -21,16 +22,16 @@ interface TeamPlayersSectionProps {
 }
 
 async function _fetchCategoryPlayers(categoryId?: string, categorySlug?: string) {
-    const supabase = getPublicClient()
+
 
     let targetCatId = categoryId
     let resolvedName: string | undefined
 
     if (!targetCatId && categorySlug) {
-        const { data: cat } = await supabase
-            .from('news_categories')
+        const { data: cat } = await database
+            .table('news_categories')
             .select('id, name')
-            .or(`slug.eq.${categorySlug},slug.ilike.${categorySlug}`)
+            .whereAny([['slug', '=', categorySlug], ['slug', 'ILIKE', categorySlug]])
             .maybeSingle()
 
         if (cat) {
@@ -41,8 +42,8 @@ async function _fetchCategoryPlayers(categoryId?: string, categorySlug?: string)
 
     if (!targetCatId) return { players: [] as CategoryPlayer[], resolvedName }
 
-    const { data: players } = await supabase
-        .from('category_players')
+    const { data: players } = await database
+        .table('category_players')
         .select('id, player_name, player_image, player_url, sort_order')
         .eq('category_id', targetCatId)
         .order('sort_order', { ascending: true })
@@ -66,6 +67,7 @@ export async function TeamPlayersSection({
     title,
     className = 'mt-14 mb-8',
 }: TeamPlayersSectionProps) {
+    await connection()
     const { players, resolvedName } = await getCategoryPlayersCached(categoryId, categorySlug)
 
     if (!players || players.length === 0) return null

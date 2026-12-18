@@ -1,8 +1,10 @@
+import { connection } from 'next/server'
 import { getNews, getRealTimeNews } from '@/lib/api/news'
 import { NewsCard } from '@/components/news/NewsCard'
 import { InFeedAd, DisplayAd } from '@/components/ads/AdSenseSlot'
 
 export default async function NewsPage() {
+    await connection()
   const [{ data: localArticles }, realTimeArticles] = await Promise.all([
     getNews(),
     getRealTimeNews("latest sports breaking news", 200)

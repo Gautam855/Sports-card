@@ -1,3 +1,4 @@
+import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import { getNewsBySlug, getRelatedNews } from '@/lib/api/news'
 import { redirect, notFound } from 'next/navigation'
@@ -24,6 +25,7 @@ export const revalidate = 600
 
 /** Dynamic SEO metadata */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+    await connection()
     const { slug } = await params
     const article = await getNewsBySlug(slug)
 
@@ -62,6 +64,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BlogDetailPage({ params }: Props) {
+    await connection()
     const { slug } = await params
     const article = await getNewsBySlug(slug)
 
@@ -235,10 +238,10 @@ export default async function BlogDetailPage({ params }: Props) {
                     </div>
 
                     <div className="max-w-4xl mx-auto px-4 mt-8">
-                        <BlogInteraction 
-                            articleId={article.id} 
-                            initialLikes={article.likes || 0} 
-                            commentCount={comments.length} 
+                        <BlogInteraction
+                            articleId={article.id}
+                            initialLikes={article.likes || 0}
+                            commentCount={comments.length}
                         />
                         <CommentSection articleId={article.id} />
 

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { Heart, MessageSquare, Share2 } from 'lucide-react'
 import { useAuth } from '@/components/providers/AuthProvider'
-import { createClient } from '@/lib/supabase/client'
+import { api } from '@/lib/client-api'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 
@@ -20,16 +20,11 @@ export function BlogInteraction({ articleId, initialLikes, commentCount }: Inter
     const [loading, setLoading] = useState(false)
 
     useEffect(() => {
-        if (user) {
-            const supabase = createClient()
-            supabase
-                .from('reactions')
-                .select('id')
-                .eq('content_id', articleId)
-                .eq('user_id', user.id)
-                .single()
-                .then(({ data }) => setIsLiked(!!data))
-        }
+        let active = true
+        setIsLiked(false)
+        if (user) api<{ liked: boolean }>(`/api/reactions?contentId=${encodeURIComponent(articleId)}`)
+            .then(data => { if (active) setIsLiked(data.liked) }).catch(() => {})
+        return () => { active = false }
     }, [user, articleId])
 
     const handleLike = async () => {
@@ -40,20 +35,18 @@ export function BlogInteraction({ articleId, initialLikes, commentCount }: Inter
 
         setLoading(true)
         try {
-            const token = localStorage.getItem('sp_auth_token')
             const res = await fetch('/api/blog/like', {
                 method: 'POST',
-                headers: { 
+                headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
                 },
                 body: JSON.stringify({ articleId })
             })
-            
+
             const data = await res.json()
             if (data.success) {
                 setIsLiked(data.liked)
-                setLikes(prev => data.liked ? prev + 1 : prev - 1)
+                setLikes(data.likes)
             }
         } catch (err) {
             toast.error('Something went wrong')
@@ -64,7 +57,7 @@ export function BlogInteraction({ articleId, initialLikes, commentCount }: Inter
 
     return (
         <div className="flex items-center gap-6 py-6 border-y border-border/60">
-            <button 
+            <button
                 onClick={handleLike}
                 disabled={loading}
                 className={cn(

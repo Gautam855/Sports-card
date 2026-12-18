@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { database } from '@/lib/db-query'
 import { verifyAdmin } from '@/lib/api/admin-auth'
 
 /**
@@ -11,13 +11,13 @@ export async function GET(req: NextRequest) {
         if ('error' in auth) {
             return NextResponse.json({ error: auth.error }, { status: auth.status })
         }
-        
-        const supabase = await createClient()
-        
+
+
+
         // Fetch users from profiles table
-        const { data, error } = await supabase
-            .from('profiles')
-            .select('*')
+        const { data, error } = await database
+            .table('profiles')
+            .select('id, email, username, display_name, avatar_url, role, bio, created_at, updated_at')
             .order('created_at', { ascending: false })
 
         if (error) throw error
@@ -41,8 +41,9 @@ export async function PATCH(req: NextRequest) {
             return NextResponse.json({ error: auth.error }, { status: auth.status })
         }
 
-        const supabase = await createClient()
 
+
+        if (!['admin', 'super_admin'].includes(auth.role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
         const body = await req.json()
         const { id, role, display_name } = body
 
@@ -51,14 +52,16 @@ export async function PATCH(req: NextRequest) {
         }
 
         const updates: any = {}
+        if (role && !['user', 'editor', 'admin', 'super_admin'].includes(role)) return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
+        if (role === 'super_admin' && auth.role !== 'super_admin') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
         if (role) updates.role = role
         if (display_name) updates.display_name = display_name
 
-        const { data, error } = await supabase
-            .from('profiles')
+        const { data, error } = await database
+            .table('profiles')
             .update(updates)
             .eq('id', id)
-            .select()
+            .select('id, email, username, display_name, avatar_url, role, bio, created_at, updated_at')
             .single()
 
         if (error) throw error
@@ -82,8 +85,9 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: auth.error }, { status: auth.status })
         }
 
-        const supabase = await createClient()
 
+
+        if (!['admin', 'super_admin'].includes(auth.role)) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
         const { searchParams } = new URL(req.url)
         const id = searchParams.get('id')
 
@@ -91,8 +95,8 @@ export async function DELETE(req: NextRequest) {
             return NextResponse.json({ error: 'Missing user ID' }, { status: 400 })
         }
 
-        const { error } = await supabase
-            .from('profiles')
+        const { error } = await database
+            .table('profiles')
             .delete()
             .eq('id', id)
 

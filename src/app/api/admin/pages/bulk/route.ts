@@ -1,5 +1,6 @@
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { database } from '@/lib/db-query'
 import { verifyAdmin } from '@/lib/api/admin-auth'
 
 /**
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Maximum 10 pages per batch. Send in smaller chunks.' }, { status: 400 })
         }
 
-        const supabase = await createClient()
+
 
         // Validate and prepare all pages
         const validPages: any[] = []
@@ -69,8 +70,8 @@ export async function POST(req: NextRequest) {
 
         // Check which slugs already exist in the database
         const slugs = validPages.map(p => p.slug)
-        const { data: existing } = await supabase
-            .from('custom_pages')
+        const { data: existing } = await database
+            .table('custom_pages')
             .select('id, slug')
             .in('slug', slugs)
 
@@ -92,8 +93,8 @@ export async function POST(req: NextRequest) {
 
         // Insert new pages
         if (toInsert.length > 0) {
-            const { data, error } = await supabase
-                .from('custom_pages')
+            const { data, error } = await database
+                .table('custom_pages')
                 .insert(toInsert)
                 .select('id, title, slug, status')
 
@@ -108,8 +109,8 @@ export async function POST(req: NextRequest) {
         // Update existing pages (including html_content)
         for (const page of toUpdate) {
             const { id, created_by, ...updateData } = page
-            const { error } = await supabase
-                .from('custom_pages')
+            const { error } = await database
+                .table('custom_pages')
                 .update(updateData)
                 .eq('id', id)
 
@@ -121,6 +122,7 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        revalidateTag('pages', { expire: 0 })
         return NextResponse.json({
             inserted: insertedCount,
             updated: updatedCount,

@@ -46,12 +46,10 @@ export function CommentSection({ articleId }: { articleId: string }) {
 
         setSubmitting(true)
         try {
-            const token = localStorage.getItem('sp_auth_token')
             const res = await fetch('/api/blog/comments', {
                 method: 'POST',
                 headers: { 
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
                 },
                 body: JSON.stringify({ articleId, body: newComment })
             })

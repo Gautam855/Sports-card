@@ -87,7 +87,7 @@ function generateCustomRangeData(startStr: string, endStr: string): ChartPoint[]
     // Cap points to max 30 for clean chart visualization
     const step = diffDays > 30 ? Math.ceil(diffDays / 20) : 1
 
-    let current = new Date(start)
+    const current = new Date(start)
     let idx = 1
     while (current <= end) {
         const dateLabel = current.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
@@ -135,7 +135,7 @@ function CustomTooltip({ active, payload, label }: any) {
 export function AdminCharts() {
     const [filterType, setFilterType] = useState<'today' | '7d' | '14d' | '30d' | 'custom'>('7d')
     const [showCustomPicker, setShowCustomPicker] = useState(false)
-    
+
     // Default custom date range (last 10 days)
     const todayStr = new Date().toISOString().split('T')[0]
     const tenDaysAgoStr = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]

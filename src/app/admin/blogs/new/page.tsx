@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
+import { api } from '@/lib/client-api'
 import { BlogEditorClient } from '@/components/admin/BlogEditorClient'
 import { Loader2 } from 'lucide-react'
 
@@ -10,12 +10,8 @@ export default function NewBlogPage() {
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        const supabase = createClient()
-        supabase.from('news_categories').select('id, name').order('name')
-            .then(({ data }) => {
-                setCategories(data ?? [])
-                setLoading(false)
-            })
+        api('/api/categories').then(data => setCategories(data.categories))
+            .catch(() => {}).finally(() => setLoading(false))
     }, [])
 
     if (loading) {

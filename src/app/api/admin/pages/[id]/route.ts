@@ -1,5 +1,6 @@
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { database } from '@/lib/db-query'
 import { verifyAdmin } from '@/lib/api/admin-auth'
 
 interface RouteParams {
@@ -15,10 +16,10 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
         }
 
         const { id } = await params
-        const supabase = await createClient()
 
-        const { data, error } = await supabase
-            .from('custom_pages')
+
+        const { data, error } = await database
+            .table('custom_pages')
             .select('*')
             .eq('id', id)
             .single()
@@ -57,11 +58,11 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
             )
         }
 
-        const supabase = await createClient()
+
 
         // Check for duplicate slug (exclude current page)
-        const { data: existing } = await supabase
-            .from('custom_pages')
+        const { data: existing } = await database
+            .table('custom_pages')
             .select('id')
             .eq('slug', slug)
             .neq('id', id)
@@ -71,8 +72,8 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
             return NextResponse.json({ error: 'A page with this slug already exists' }, { status: 409 })
         }
 
-        const { data, error } = await supabase
-            .from('custom_pages')
+        const { data, error } = await database
+            .table('custom_pages')
             .update({
                 title,
                 slug,
@@ -89,6 +90,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
 
         if (error) throw error
 
+        revalidateTag('pages', { expire: 0 })
         return NextResponse.json({ page: data })
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to update page'
@@ -105,15 +107,16 @@ export async function DELETE(req: NextRequest, { params }: RouteParams) {
         }
 
         const { id } = await params
-        const supabase = await createClient()
 
-        const { error } = await supabase
-            .from('custom_pages')
+
+        const { error } = await database
+            .table('custom_pages')
             .delete()
             .eq('id', id)
 
         if (error) throw error
 
+        revalidateTag('pages', { expire: 0 })
         return NextResponse.json({ success: true })
     } catch (err: unknown) {
         const message = err instanceof Error ? err.message : 'Failed to delete page'

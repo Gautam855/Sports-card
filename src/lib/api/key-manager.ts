@@ -1,8 +1,8 @@
 /**
- * API Key Manager with Multi-Slot Rotation & Supabase Persistence
+ * API Key Manager with Multi-Slot Rotation & PostgreSQL Persistence
  */
 
-import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
+import { database } from '@/lib/db-query'
 
 export interface KeySlot {
     slot: number
@@ -38,18 +38,10 @@ export type ProviderName = keyof typeof PROVIDERS
 const activeSlots: Record<string, number> = {}
 let cacheInitialised = false
 
-function getAdminClient() {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    if (!url || !key) throw new Error('[KeyManager] Missing Supabase environment variables')
-    return createSupabaseAdmin(url, key)
-}
-
 async function ensureInitialised() {
     if (cacheInitialised) return
     try {
-        const supabase = getAdminClient()
-        const { data, error } = await supabase.from('api_key_config').select('id, active_slot')
+        const { data, error } = await database.table('api_key_config').select('id, active_slot')
         if (!error && data) {
             for (const row of data) {
                 activeSlots[row.id] = row.active_slot
@@ -67,7 +59,7 @@ async function ensureInitialised() {
 function getSlots(provider: ProviderName): KeySlot[] {
     const prefix = PROVIDERS[provider].envPrefix
     return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(slot => {
-        let rawKey = process.env[`${prefix}_${slot}`] ?? ''
+        const rawKey = process.env[`${prefix}_${slot}`] ?? ''
         let key = rawKey.split(/[#\s]/)[0].trim()
         if (key.endsWith('.')) key = key.slice(0, -1)
         return { slot, key, configured: key.length > 0 }
@@ -123,10 +115,9 @@ export async function setActiveSlot(provider: ProviderName, slot: number): Promi
 export async function getAllProviderStatuses(): Promise<ProviderStatus[]> {
     await ensureInitialised()
     const statuses: ProviderStatus[] = []
-    let dbRows: Record<string, { updated_at: string | null; notes: string | null }> = {}
+    const dbRows: Record<string, { updated_at: string | null; notes: string | null }> = {}
     try {
-        const supabase = getAdminClient()
-        const { data } = await supabase.from('api_key_config').select('id, updated_at, notes')
+        const { data } = await database.table('api_key_config').select('id, updated_at, notes')
         if (data) {
             for (const row of data) dbRows[row.id] = { updated_at: row.updated_at, notes: row.notes }
         }
@@ -150,8 +141,7 @@ export async function getAllProviderStatuses(): Promise<ProviderStatus[]> {
 
 async function persistSlot(provider: string, slot: number) {
     try {
-        const supabase = getAdminClient()
-        await supabase.from('api_key_config').upsert(
+        await database.table('api_key_config').upsert(
             { id: provider, active_slot: slot, updated_at: new Date().toISOString() },
             { onConflict: 'id' }
         )

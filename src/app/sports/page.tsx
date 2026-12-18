@@ -1,6 +1,7 @@
+import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { getPublicClient } from '@/lib/supabase/public'
+import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
 import { getNews } from '@/lib/api/news'
 import {
@@ -58,11 +59,11 @@ interface SportCategory {
 }
 
 async function _fetchSportsHubData() {
-    const supabase = getPublicClient()
+
 
     // Fetch all categories
-    const { data: categories } = await supabase
-        .from('news_categories')
+    const { data: categories } = await database
+        .table('news_categories')
         .select('id, name, slug, color, description')
         .order('sort_order', { ascending: true })
 
@@ -70,8 +71,8 @@ async function _fetchSportsHubData() {
 
     // Get article counts per category in parallel
     const countPromises = allCategories.map((cat: SportCategory) =>
-        supabase
-            .from('news')
+        database
+            .table('news')
             .select('id', { count: 'exact', head: true })
             .eq('category_id', cat.id)
             .eq('status', 'published')
@@ -106,6 +107,7 @@ const getSportsHubData = unstable_cache(
 )
 
 export default async function SportsHubPage() {
+    await connection()
     const { allCategories, categoryCounts, topCategories, topCategoryArticles } = await getSportsHubData()
 
     return (

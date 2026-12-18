@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { sql } from '@/lib/db'
+import { database } from '@/lib/db-query'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,15 +14,15 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'contentId required' }, { status: 400 })
         }
 
-        const supabase = await createClient()
+
 
         if (eventType === 'view') {
             // Increment view count on the content table
-            await supabase.rpc('increment_views', { p_table: contentType === 'news' ? 'news' : 'news', p_id: contentId })
+            await sql('UPDATE news SET views = COALESCE(views, 0) + 1 WHERE id = $1', [contentId])
         }
 
         // Log detailed analytics event
-        await supabase.from('analytics_events').insert({
+        await database.table('analytics_events').insert({
             content_id: contentId,
             content_type: contentType,
             event_type: eventType,

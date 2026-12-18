@@ -1,3 +1,4 @@
+import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import dynamic from 'next/dynamic'
 import {
@@ -60,6 +61,7 @@ function dedupeArticles(articles: News[]): News[] {
 }
 
 export default async function HomePage() {
+    await connection()
     const [
         featuredResult,
         trendingResult,

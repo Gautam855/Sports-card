@@ -1,31 +1,23 @@
 import { NextResponse } from 'next/server'
-import { verifyToken } from '@/lib/auth'
+import { requestUser } from '@/lib/auth'
 import { getComments, addComment } from '@/lib/api/comments'
-
+import { revalidateTag } from 'next/cache'
+import { z } from 'zod'
+const input = z.object({ articleId: z.string().uuid(), body: z.string().trim().min(1).max(5000), parentId: z.string().uuid().nullable().optional() })
 export async function GET(req: Request) {
-    const { searchParams } = new URL(req.url)
-    const articleId = searchParams.get('articleId')
-    if (!articleId) return NextResponse.json([], { status: 400 })
-
-    const comments = await getComments(articleId)
-    return NextResponse.json(comments)
+    const articleId = new URL(req.url).searchParams.get('articleId')
+    if (!z.string().uuid().safeParse(articleId).success) return NextResponse.json([], { status: 400 })
+    return NextResponse.json(await getComments(articleId!))
 }
-
 export async function POST(req: Request) {
     try {
-        const authHeader = req.headers.get('Authorization')
-        const token = authHeader?.split(' ')[1]
-        
-        if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-        
-        const payload = await verifyToken(token) as any
-        if (!payload) return NextResponse.json({ error: 'Invalid token' }, { status: 401 })
-
-        const { articleId, body } = await req.json()
-        const comment = await addComment(articleId, payload.id, body)
-
+        const user = await requestUser(req)
+        if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+        const parsed = input.safeParse(await req.json())
+        if (!parsed.success) return NextResponse.json({ error: 'Invalid comment' }, { status: 400 })
+        const { articleId, body, parentId } = parsed.data
+        const comment = await addComment(articleId, user.userId, body, 'news', parentId)
+        revalidateTag(`comments-${articleId}`, { expire: 0 })
         return NextResponse.json(comment)
-    } catch (err) {
-        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 })
-    }
+    } catch { return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 }) }
 }

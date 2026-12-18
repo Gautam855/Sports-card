@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
     Search, Menu, X, ChevronDown,
     Zap, ShieldCheck, LogOut, Facebook, Twitter, Instagram, Youtube
@@ -12,7 +11,9 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/components/providers/AuthProvider'
 import { NotificationsDropdown } from './NotificationsDropdown'
-import { SearchModal } from './SearchModal'
+import dynamic from 'next/dynamic'
+
+const SearchModal = dynamic(() => import('./SearchModal').then(module => module.SearchModal), { ssr: false })
 
 const MAIN_NAV = [
     { label: 'Home', href: '/' },
@@ -160,43 +161,37 @@ export function Header() {
                             {pathname.startsWith('/sports') && (
                                 <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-red-600 rounded-full" />
                             )}
-                            <AnimatePresence>
-                                {sportsOpen && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 8 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        exit={{ opacity: 0, y: 8 }}
-                                        transition={{ duration: 0.15 }}
-                                        className="absolute top-full left-1/2 -translate-x-1/2 mt-1 w-[320px] rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden z-50"
-                                    >
-                                        <div className="grid grid-cols-2 gap-0.5 p-2">
-                                            {SPORTS_DROPDOWN.map((item) => (
-                                                <Link
-                                                    key={item.href}
-                                                    href={item.href}
-                                                    className={cn(
-                                                        'block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
-                                                        pathname === item.href
-                                                            ? 'text-red-600 bg-red-50'
-                                                            : 'text-slate-700 hover:bg-slate-50 hover:text-red-600'
-                                                    )}
-                                                >
-                                                    {item.label}
-                                                </Link>
-                                            ))}
-                                        </div>
-                                        <div className="border-t border-slate-100 px-2 py-1.5">
+                            {sportsOpen && (
+                                <div
+                                    className="animate-in fade-in duration-150 absolute top-full left-1/2 -translate-x-1/2 mt-1 w-[320px] rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden z-50"
+                                >
+                                    <div className="grid grid-cols-2 gap-0.5 p-2">
+                                        {SPORTS_DROPDOWN.map((item) => (
                                             <Link
-                                                href="/sports"
-                                                className="flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50 transition-colors uppercase tracking-wider"
+                                                key={item.href}
+                                                href={item.href}
+                                                className={cn(
+                                                    'block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors',
+                                                    pathname === item.href
+                                                        ? 'text-red-600 bg-red-50'
+                                                        : 'text-slate-700 hover:bg-slate-50 hover:text-red-600'
+                                                )}
                                             >
-                                                <Zap className="w-3 h-3" />
-                                                View All Sports
+                                                {item.label}
                                             </Link>
-                                        </div>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
+                                        ))}
+                                    </div>
+                                    <div className="border-t border-slate-100 px-2 py-1.5">
+                                        <Link
+                                            href="/sports"
+                                            className="flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-bold text-red-600 hover:bg-red-50 transition-colors uppercase tracking-wider"
+                                        >
+                                            <Zap className="w-3 h-3" />
+                                            View All Sports
+                                        </Link>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         {/* More links */}
@@ -260,42 +255,36 @@ export function Header() {
                                             <ChevronDown className={cn("w-3 h-3 text-muted-foreground transition-transform", profileOpen && "rotate-180")} />
                                         </button>
 
-                                        <AnimatePresence>
-                                            {profileOpen && (
-                                                <motion.div
-                                                    initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                                                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                                                    exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                                                    transition={{ duration: 0.15 }}
-                                                    className="absolute top-full right-0 mt-2 w-64 rounded-2xl border border-border bg-card shadow-2xl overflow-hidden z-50"
-                                                >
-                                                    <div className="p-4 bg-muted/30 border-b border-border">
-                                                        <p className="font-bold text-foreground truncate">{user.display_name || user.username}</p>
-                                                        <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                                                    </div>
-                                                    
-                                                    <div className="p-2">
-                                                        {isAdmin && (
-                                                            <Link
-                                                                href="/admin/dashboard"
-                                                                className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-brand-500 hover:bg-brand-500/10 transition-colors"
-                                                            >
-                                                                <ShieldCheck className="w-4 h-4" />
-                                                                Admin Dashboard
-                                                            </Link>
-                                                        )}
-                                                        <div className="my-1 border-t border-border/50" />
-                                                        <button
-                                                            onClick={logout}
-                                                            className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm font-bold text-red-500 hover:bg-red-500/10 transition-colors text-left"
+                                        {profileOpen && (
+                                            <div
+                                                className="animate-in fade-in duration-150 absolute top-full right-0 mt-2 w-64 rounded-2xl border border-border bg-card shadow-2xl overflow-hidden z-50"
+                                            >
+                                                <div className="p-4 bg-muted/30 border-b border-border">
+                                                    <p className="font-bold text-foreground truncate">{user.display_name || user.username}</p>
+                                                    <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                                                </div>
+
+                                                <div className="p-2">
+                                                    {isAdmin && (
+                                                        <Link
+                                                            href="/admin/dashboard"
+                                                            className="flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-bold text-brand-500 hover:bg-brand-500/10 transition-colors"
                                                         >
-                                                            <LogOut className="w-4 h-4" />
-                                                            Sign Out
-                                                        </button>
-                                                    </div>
-                                                </motion.div>
-                                            )}
-                                        </AnimatePresence>
+                                                            <ShieldCheck className="w-4 h-4" />
+                                                            Admin Dashboard
+                                                        </Link>
+                                                    )}
+                                                    <div className="my-1 border-t border-border/50" />
+                                                    <button
+                                                        onClick={logout}
+                                                        className="flex items-center gap-2 w-full px-3 py-2 rounded-xl text-sm font-bold text-red-500 hover:bg-red-500/10 transition-colors text-left"
+                                                    >
+                                                        <LogOut className="w-4 h-4" />
+                                                        Sign Out
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
                                     </div>
                                 ) : (
                                     <>
@@ -326,115 +315,109 @@ export function Header() {
             </div>
 
             {/* Mobile Menu */}
-            <AnimatePresence>
-                {mobileOpen && (
-                    <motion.div
-                        initial={{ height: 0, opacity: 0 }}
-                        animate={{ height: 'auto', opacity: 1 }}
-                        exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="overflow-hidden border-t border-slate-200 xl:hidden"
-                    >
-                        <div className="container-wide py-4 space-y-1">
-                            {MAIN_NAV.map((item) => (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    onClick={() => setMobileOpen(false)}
-                                    className={cn(
-                                        'block px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wide transition-colors',
-                                        pathname === item.href
-                                            ? 'text-red-600 bg-red-50'
-                                            : 'text-slate-700 hover:bg-slate-50 hover:text-red-600'
-                                    )}
-                                >
-                                    {item.label}
-                                </Link>
-                            ))}
+            {mobileOpen && (
+                <div
+                    className="animate-in fade-in duration-150 overflow-hidden border-t border-slate-200 xl:hidden"
+                >
+                    <div className="container-wide py-4 space-y-1">
+                        {MAIN_NAV.map((item) => (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                onClick={() => setMobileOpen(false)}
+                                className={cn(
+                                    'block px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wide transition-colors',
+                                    pathname === item.href
+                                        ? 'text-red-600 bg-red-50'
+                                        : 'text-slate-700 hover:bg-slate-50 hover:text-red-600'
+                                )}
+                            >
+                                {item.label}
+                            </Link>
+                        ))}
 
-                            <div className="pt-2 border-t border-slate-200">
-                                <p className="px-4 py-2 text-xs font-bold text-slate-400 uppercase tracking-wider">Sports Categories</p>
-                                <div className="grid grid-cols-2 gap-1 px-2">
-                                    {SPORTS_DROPDOWN.map((item) => (
-                                        <Link
-                                            key={item.href}
-                                            href={item.href}
-                                            onClick={() => setMobileOpen(false)}
-                                            className={cn(
-                                                'px-3 py-2 rounded-lg text-xs font-semibold transition-colors',
-                                                pathname === item.href
-                                                    ? 'text-red-600 bg-red-50'
-                                                    : 'text-slate-700 hover:bg-slate-50 hover:text-red-600'
-                                            )}
-                                        >
-                                            {item.label}
-                                        </Link>
-                                    ))}
-                                </div>
+                        <div className="pt-2 border-t border-slate-200">
+                            <p className="px-4 py-2 text-xs font-bold text-slate-400 uppercase tracking-wider">Sports Categories</p>
+                            <div className="grid grid-cols-2 gap-1 px-2">
+                                {SPORTS_DROPDOWN.map((item) => (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        onClick={() => setMobileOpen(false)}
+                                        className={cn(
+                                            'px-3 py-2 rounded-lg text-xs font-semibold transition-colors',
+                                            pathname === item.href
+                                                ? 'text-red-600 bg-red-50'
+                                                : 'text-slate-700 hover:bg-slate-50 hover:text-red-600'
+                                        )}
+                                    >
+                                        {item.label}
+                                    </Link>
+                                ))}
                             </div>
-
-                            <div className="pt-2 border-t border-slate-200">
-                                <p className="px-4 py-2 text-xs font-bold text-slate-400 uppercase tracking-wider">Quick Links</p>
-                                <div className="grid grid-cols-2 gap-1 px-2">
-                                    {MORE_NAV.map((item) => (
-                                        <Link
-                                            key={item.href}
-                                            href={item.href}
-                                            onClick={() => setMobileOpen(false)}
-                                            className="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-red-600 transition-colors"
-                                        >
-                                            {item.label}
-                                        </Link>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {!loading && (
-                                <div className="pt-2 border-t border-border">
-                                    {user ? (
-                                        <div className="flex flex-col gap-1">
-                                            <div className="px-4 py-3 bg-muted/20 rounded-xl border border-border/50 mb-2">
-                                                <p className="font-bold text-foreground truncate">{user.display_name || user.username}</p>
-                                                <p className="text-xs text-muted-foreground truncate">{user.email}</p>
-                                            </div>
-                                            {isAdmin && (
-                                                <Link
-                                                    href="/admin/dashboard"
-                                                    onClick={() => setMobileOpen(false)}
-                                                    className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold text-brand-500 hover:bg-accent transition-colors"
-                                                >
-                                                    <ShieldCheck className="w-4 h-4" />
-                                                    Admin Dashboard
-                                                </Link>
-                                            )}
-                                            <button
-                                                onClick={() => {
-                                                    logout()
-                                                    setMobileOpen(false)
-                                                }}
-                                                className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 transition-colors text-left w-full"
-                                            >
-                                                <LogOut className="w-4 h-4" />
-                                                Sign Out
-                                            </button>
-                                        </div>
-                                    ) : (
-                                        <div className="flex gap-2">
-                                            <Button variant="outline" className="flex-1" asChild>
-                                                <Link href="/login" onClick={() => setMobileOpen(false)}>Sign In</Link>
-                                            </Button>
-                                            <Button className="flex-1" asChild>
-                                                <Link href="/register" onClick={() => setMobileOpen(false)}>Sign Up</Link>
-                                            </Button>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
                         </div>
-                    </motion.div>
-                )}
-            </AnimatePresence>
-            <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
+
+                        <div className="pt-2 border-t border-slate-200">
+                            <p className="px-4 py-2 text-xs font-bold text-slate-400 uppercase tracking-wider">Quick Links</p>
+                            <div className="grid grid-cols-2 gap-1 px-2">
+                                {MORE_NAV.map((item) => (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        onClick={() => setMobileOpen(false)}
+                                        className="px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-red-600 transition-colors"
+                                    >
+                                        {item.label}
+                                    </Link>
+                                ))}
+                            </div>
+                        </div>
+
+                        {!loading && (
+                            <div className="pt-2 border-t border-border">
+                                {user ? (
+                                    <div className="flex flex-col gap-1">
+                                        <div className="px-4 py-3 bg-muted/20 rounded-xl border border-border/50 mb-2">
+                                            <p className="font-bold text-foreground truncate">{user.display_name || user.username}</p>
+                                            <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                                        </div>
+                                        {isAdmin && (
+                                            <Link
+                                                href="/admin/dashboard"
+                                                onClick={() => setMobileOpen(false)}
+                                                className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-bold text-brand-500 hover:bg-accent transition-colors"
+                                            >
+                                                <ShieldCheck className="w-4 h-4" />
+                                                Admin Dashboard
+                                            </Link>
+                                        )}
+                                        <button
+                                            onClick={() => {
+                                                logout()
+                                                setMobileOpen(false)
+                                            }}
+                                            className="flex items-center gap-2 px-4 py-3 rounded-xl text-sm font-medium text-red-500 hover:bg-red-500/10 transition-colors text-left w-full"
+                                        >
+                                            <LogOut className="w-4 h-4" />
+                                            Sign Out
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <div className="flex gap-2">
+                                        <Button variant="outline" className="flex-1" asChild>
+                                            <Link href="/login" onClick={() => setMobileOpen(false)}>Sign In</Link>
+                                        </Button>
+                                        <Button className="flex-1" asChild>
+                                            <Link href="/register" onClick={() => setMobileOpen(false)}>Sign Up</Link>
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+            {searchOpen && <SearchModal isOpen onClose={() => setSearchOpen(false)} />}
         </header>
     )
 }

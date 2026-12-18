@@ -1,5 +1,6 @@
+import { revalidateTag } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
+import { database } from '@/lib/db-query'
 import { verifyAdmin } from '@/lib/api/admin-auth'
 
 /**
@@ -11,19 +12,19 @@ export async function GET(req: NextRequest) {
         const auth = await verifyAdmin(req)
         if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status })
 
-        const supabase = await createClient()
+
 
         // Fetch categories
-        const { data: categories, error } = await supabase
-            .from('news_categories')
+        const { data: categories, error } = await database
+            .table('news_categories')
             .select('*')
             .order('sort_order', { ascending: true })
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
         // Fetch player counts per category
-        const { data: playerCounts } = await supabase
-            .from('category_players')
+        const { data: playerCounts } = await database
+            .table('category_players')
             .select('category_id')
 
         const countMap: Record<string, number> = {}
@@ -61,11 +62,11 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'Slug must be lowercase letters, numbers, and hyphens only' }, { status: 400 })
         }
 
-        const supabase = await createClient()
+
 
         // Check slug uniqueness
-        const { data: existing } = await supabase
-            .from('news_categories')
+        const { data: existing } = await database
+            .table('news_categories')
             .select('id')
             .eq('slug', slug)
             .maybeSingle()
@@ -74,8 +75,8 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'A category with this slug already exists' }, { status: 409 })
         }
 
-        const { data, error } = await supabase
-            .from('news_categories')
+        const { data, error } = await database
+            .table('news_categories')
             .insert({
                 name: name.trim(),
                 slug: slug.trim(),
@@ -92,6 +93,8 @@ export async function POST(req: NextRequest) {
 
         if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
+        revalidateTag('categories', { expire: 0 })
+        revalidateTag('news', { expire: 0 })
         return NextResponse.json({ category: data }, { status: 201 })
     } catch {
         return NextResponse.json({ error: 'Failed to create category' }, { status: 500 })
