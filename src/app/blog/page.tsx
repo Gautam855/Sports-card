@@ -1,5 +1,6 @@
 import { connection } from 'next/server'
 import type { Metadata } from 'next'
+import { SITE_URL } from '@/lib/article-routing'
 import { getNews } from '@/lib/api/news'
 import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
@@ -15,12 +16,12 @@ export const metadata: Metadata = {
     title: 'Blog — Expert Sports Analysis & Opinions',
     description: 'Read in-depth sports analysis, expert opinions, match previews, and behind-the-scenes stories from the world of cricket, football, basketball, and more.',
     alternates: {
-        canonical: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://sportslnv.com'}/blog`,
+        canonical: `${SITE_URL}/blog`,
     },
     openGraph: {
         title: 'Blog — Expert Sports Analysis & Opinions',
         description: 'In-depth sports analysis, expert opinions, and the latest stories from the sports world.',
-        url: `${process.env.NEXT_PUBLIC_SITE_URL || 'https://sportslnv.com'}/blog`,
+        url: `${SITE_URL}/blog`,
         siteName: 'SportsLNV',
     },
     twitter: {
@@ -69,11 +70,11 @@ export default async function BlogListingPage({ searchParams }: BlogListingPageP
 
     const categoryId = selectedCategory ? selectedCategory.id : (categorySlug ? 'not-found' : undefined)
 
-    // Fetch blogs (published news articles) with pagination & category filter
+    // Apply the section and category before pagination.
     const blogsRes = categoryId === 'not-found'
         ? { data: [], count: 0, page: currentPage, limit: PAGE_SIZE, total_pages: 0 }
         : await getNews(
-            categoryId ? { category: categoryId } : {},
+            { section: 'blog', category: categoryId },
             { page: currentPage, limit: PAGE_SIZE, sort: 'published_at', order: 'desc' }
         )
 
@@ -87,7 +88,7 @@ export default async function BlogListingPage({ searchParams }: BlogListingPageP
         '@type': 'Blog',
         name: selectedCategory ? `${selectedCategory.name} - SportsLNV Blog` : 'SportsLNV Blog',
         description: 'Expert sports analysis, opinions, and stories.',
-        url: 'https://sportslnv.com/blog',
+        url: `${SITE_URL}/blog`,
         publisher: {
             '@type': 'Organization',
             name: 'SportsLNV',

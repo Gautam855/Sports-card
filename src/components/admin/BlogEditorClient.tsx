@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { SITE_URL, articlePath, articleSection } from '@/lib/article-routing'
 import { api } from '@/lib/client-api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,7 +31,7 @@ const schema = z.object({
     cover_alt: z.string().optional(),
     meta_title: z.string().max(70, 'Max 70 characters for SEO').optional().or(z.literal('')),
     meta_description: z.string().max(160, 'Max 160 characters for SEO').optional().or(z.literal('')),
-    canonical_url: z.string().optional().or(z.literal('')),
+    is_news: z.boolean().default(false),
     is_breaking: z.boolean().default(false),
     is_featured: z.boolean().default(false),
     is_editor_pick: z.boolean().default(false),
@@ -59,6 +60,7 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
         resolver: zodResolver(schema),
         defaultValues: article ?? {
             status: 'draft',
+            is_news: false,
             is_breaking: false,
             is_featured: false,
             is_editor_pick: false,
@@ -149,7 +151,7 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
             await api(article?.id ? `/api/admin/blogs/${article.id}` : '/api/admin/blogs', {
                 method: article?.id ? 'PUT' : 'POST', body: JSON.stringify(payload),
             })
-            toast.success(article?.id ? 'Blog updated!' : 'Blog published!')
+            toast.success(article?.id ? 'Article updated!' : 'Article saved!')
             router.push('/admin/blogs')
             router.refresh()
         } catch (err: any) {
@@ -164,6 +166,11 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
     const metaTitleValue = form.watch('meta_title') || ''
     const metaDescValue = form.watch('meta_description') || ''
     const slugValue = form.watch('slug') || ''
+    const isNews = form.watch('is_news')
+    const route = { slug: slugValue || 'your-post-slug', is_news: isNews }
+    const section = articleSection(route)
+    const sectionName = isNews ? 'News' : 'Blog'
+    const previewPath = articlePath(route)
 
     function onError(errors: any) {
         console.error("Form validation failed:", errors)
@@ -188,27 +195,27 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
     return (
         <form onSubmit={form.handleSubmit(onSubmit, onError)} className="space-y-6">
             {/* Header */}
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                     <Button variant="ghost" size="icon" asChild>
-                        <Link href="/admin/blogs"><ArrowLeft className="w-4 h-4" /></Link>
+                        <Link href="/admin/blogs" aria-label="Back to articles"><ArrowLeft className="w-4 h-4" /></Link>
                     </Button>
                     <div>
-                        <h1 className="font-display text-2xl font-bold">{article?.id ? 'Edit Blog' : 'Write New Blog'}</h1>
+                        <h1 className="font-display text-2xl font-bold">{article?.id ? 'Edit' : 'Write New'} {sectionName}</h1>
                         <p className="text-xs text-muted-foreground mt-0.5">All fields marked * are required</p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {article?.id && (
                         <Button variant="outline" size="sm" asChild>
-                            <a href={`/blog/${form.getValues('slug')}`} target="_blank">
+                            <a href={previewPath} target="_blank" rel="noopener noreferrer">
                                 <Eye className="w-4 h-4 mr-2" /> Preview
                             </a>
                         </Button>
                     )}
                     <Button type="submit" disabled={isPending} className="bg-primary">
                         {isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-                        {isPending ? 'Saving...' : 'Save Blog'}
+                        {isPending ? 'Saving...' : `Save ${sectionName}`}
                     </Button>
                 </div>
             </div>
@@ -216,6 +223,21 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* ─── Main Content Column ─── */}
                 <div className="lg:col-span-2 space-y-5">
+
+                    <div className="score-card flex items-center justify-between gap-4 p-5">
+                        <div>
+                            <Label htmlFor="is_news" className="cursor-pointer font-semibold">Show as News</Label>
+                            <p id="section-hint" className="mt-1 text-xs text-muted-foreground" aria-live="polite">
+                                When published, this article appears only in <strong>{sectionName}</strong>.
+                            </p>
+                        </div>
+                        <Switch
+                            id="is_news"
+                            aria-describedby="section-hint"
+                            checked={isNews}
+                            onCheckedChange={checked => form.setValue('is_news', checked, { shouldDirty: true })}
+                        />
+                    </div>
 
                     {/* Featured Image Upload */}
                     <div className="score-card overflow-hidden">
@@ -272,7 +294,7 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
                             <Input
                                 id="title"
                                 {...form.register('title')}
-                                placeholder="Write a compelling blog title..."
+                                placeholder="Write a compelling title..."
                                 className="mt-1.5 text-lg font-bold"
                                 onChange={(e) => {
                                     form.setValue('title', e.target.value)
@@ -288,8 +310,8 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
                         <div>
                             <Label htmlFor="slug">URL Slug *</Label>
                             <div className="flex items-center gap-2 mt-1.5">
-                                <span className="text-xs text-muted-foreground font-mono">/blog/</span>
-                                <Input id="slug" {...form.register('slug')} placeholder="your-blog-post-slug" className="font-mono text-sm" />
+                                <span className="text-xs text-muted-foreground font-mono">/{section}/</span>
+                                <Input id="slug" {...form.register('slug')} placeholder="your-post-slug" className="font-mono text-sm" />
                             </div>
                             {form.formState.errors.slug && (
                                 <p className="text-red-400 text-sm mt-1">{form.formState.errors.slug.message}</p>
@@ -299,7 +321,7 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
                         <div>
                             <Label htmlFor="excerpt">Excerpt / Summary</Label>
                             <Textarea id="excerpt" {...form.register('excerpt')} placeholder="A brief summary that appears in cards and search results..." className="mt-1.5 resize-none" rows={3} />
-                            <p className="text-[10px] text-muted-foreground mt-1">This appears on blog cards and in Google search results</p>
+                            <p className="text-[10px] text-muted-foreground mt-1">This appears on article cards and in Google search results</p>
                         </div>
                     </div>
 
@@ -315,7 +337,7 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
                         <Textarea
                             id="content"
                             {...form.register('content')}
-                            placeholder="<h2>Introduction</h2>&#10;<p>Start writing your blog post here...</p>"
+                            placeholder="<h2>Introduction</h2>&#10;<p>Start writing your article here...</p>"
                             className="mt-1.5 min-h-[500px] font-mono text-sm leading-relaxed"
                         />
                         {form.formState.errors.content && (
@@ -335,8 +357,8 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
                             <div className="bg-muted/30 rounded-xl p-4 border border-border">
                                 <p className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider mb-2">Google Preview</p>
                                 <div className="space-y-1">
-                                    <p className="text-blue-600 text-base font-medium line-clamp-1">{metaTitleValue || titleValue || 'Blog Post Title'}</p>
-                                    <p className="text-green-700 text-xs font-mono">sportslnv.com/blog/{slugValue || 'your-post-slug'}</p>
+                                    <p className="text-blue-600 text-base font-medium line-clamp-1">{metaTitleValue || titleValue || 'Article Title'}</p>
+                                    <p className="text-green-700 text-xs font-mono break-all">{SITE_URL}{previewPath}</p>
                                     <p className="text-xs text-muted-foreground line-clamp-2">{metaDescValue || form.watch('excerpt') || 'Your meta description will appear here...'}</p>
                                 </div>
                             </div>
@@ -359,10 +381,10 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
 
                             <div>
                                 <Label htmlFor="canonical_url" className="flex items-center gap-1.5">
-                                    <Globe className="w-3 h-3" /> Canonical URL (optional)
+                                    <Globe className="w-3 h-3" /> Canonical URL
                                 </Label>
-                                <Input id="canonical_url" {...form.register('canonical_url')} placeholder="https://..." className="mt-1.5 font-mono text-sm" />
-                                <p className="text-[10px] text-muted-foreground mt-1">Use only if this content exists elsewhere and you want to indicate the original source</p>
+                                <Input id="canonical_url" readOnly value={SITE_URL + previewPath} className="mt-1.5 font-mono text-sm" />
+                                <p className="text-xs text-muted-foreground mt-1">The section and slug set the public address.</p>
                             </div>
                         </div>
                     </div>
@@ -437,9 +459,9 @@ export function BlogEditorClient({ article, categories, categoryId }: BlogEditor
                         </div>
                         <div className="p-5 space-y-3">
                             {[
-                                { name: 'is_featured' as const, label: '⭐ Featured Post', desc: 'Show in homepage blog section' },
+                                { name: 'is_featured' as const, label: '⭐ Featured Post', desc: 'Feature on the homepage' },
                                 { name: 'is_editor_pick' as const, label: '🏆 Editor\'s Pick', desc: 'Highlighted as top pick' },
-                                { name: 'is_breaking' as const, label: '🔴 Breaking', desc: 'Mark as breaking news' },
+                                ...(isNews ? [{ name: 'is_breaking' as const, label: '🔴 Breaking', desc: 'Show in the breaking news ticker' }] : []),
                             ].map(({ name, label, desc }) => (
                                 <div key={name} className="flex items-center justify-between py-1">
                                     <div>

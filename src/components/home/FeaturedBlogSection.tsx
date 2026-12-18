@@ -32,7 +32,7 @@ export function FeaturedBlogSection({ featured, blogs }: { featured?: News; blog
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                     {featured && (
                         <Link
-                            {...getArticleLinkProps(featured, 'blog')}
+                            {...getArticleLinkProps(featured)}
                             className="lg:col-span-7 group relative rounded-2xl overflow-hidden min-h-[300px] lg:min-h-[380px] border border-white/10"
                         >
                             {featuredImage ? (
@@ -83,7 +83,7 @@ export function FeaturedBlogSection({ featured, blogs }: { featured?: News; blog
                             return (
                                 <Link
                                     key={blog.id}
-                                    {...getArticleLinkProps(blog, 'blog')}
+                                    {...getArticleLinkProps(blog)}
                                     className="group flex gap-4 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-brand-400/30 transition-all duration-300"
                                 >
                                     <div className="relative w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 bg-slate-800">

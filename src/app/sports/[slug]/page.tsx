@@ -290,7 +290,7 @@ export default async function SportCategoryPage({ params }: PageProps) {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
                         <h2 className="text-xl md:text-2xl font-bold flex items-center gap-2">
                             <TrendingUp className="w-5 h-5 text-primary" />
-                            Latest {name} News
+                            Latest {name} Stories
                         </h2>
                         <Link
                             href="/sports"

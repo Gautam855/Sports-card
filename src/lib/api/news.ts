@@ -4,9 +4,11 @@ import type { News, NewsFilters, PaginationParams, PaginatedResponse } from '@/l
 import { getActiveKey, handleRateLimit } from './key-manager'
 import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
+import { permanentRedirect, notFound } from 'next/navigation'
+import { articlePath, articleCandidates, type ArticleSection } from '@/lib/article-routing'
 
 const ARTICLE_SELECT = `
-  id, title, slug, excerpt, cover_image, cover_alt,
+  id, title, slug, is_news, excerpt, cover_image, cover_alt,
   views, likes, read_time_mins, published_at, is_featured, is_breaking, is_editor_pick,
   author:profiles(id,username,display_name,avatar_url),
   category:news_categories(id,name,slug,color)
@@ -23,14 +25,10 @@ async function _fetchNews(
 
     let query = database
         .table('news')
-        .select(`
-          id, title, slug, excerpt, cover_image, cover_alt,
-          views, likes, read_time_mins, published_at,
-          author:profiles(id,username,display_name,avatar_url),
-          category:news_categories(id,name,slug,color)
-        `, { count: 'exact' })
+        .select(ARTICLE_SELECT, { count: 'exact' })
         .eq('status', 'published')
 
+    if (filters.section) query = query.eq('is_news', filters.section === 'news')
     if (filters.category) query = query.eq('category_id', filters.category)
     if (filters.featured) query = query.eq('is_featured', true)
     if (filters.breaking) query = query.eq('is_breaking', true)
@@ -38,6 +36,7 @@ async function _fetchNews(
 
     const { data, error, count } = await query
         .order(sort, { ascending: order === 'asc' })
+        .order('id')
         .range(offset, offset + limit - 1)
 
     if (error) {
@@ -69,7 +68,7 @@ export const getNews = async (filters: NewsFilters = {}, pagination: PaginationP
 const ARTICLE_DETAIL_SELECT = `
   id, title, slug, excerpt, content, cover_image, cover_alt, og_image,
   views, likes, read_time_mins, published_at, is_featured, is_breaking,
-  category_id, meta_title, meta_description, canonical_url,
+  category_id, meta_title, meta_description, is_news,
   author:profiles(id,username,display_name,avatar_url,bio),
   category:news_categories(id,name,slug,color,emoji)
 `
@@ -80,13 +79,11 @@ async function _fetchNewsBySlug(slug: string): Promise<News | null> {
     const { data, error } = await database
         .table('news')
         .select(ARTICLE_DETAIL_SELECT)
-        .eq('slug', slug)
+        .in('slug', articleCandidates(slug))
         .eq('status', 'published')
-        .single()
 
-    if (error || !data) return null
-
-    return data as unknown as News
+    if (error) throw error
+    return (data?.find(row => row.slug === slug) ?? data?.[0] ?? null) as News | null
 }
 
 /** React cache deduplicates between generateMetadata and BlogDetailPage in the same request */
@@ -99,17 +96,26 @@ export const getNewsBySlug = cache(async (slug: string): Promise<News | null> =>
     return article ? availableArticleImages(article) : null
 })
 
+export async function getSectionArticle(slug: string, section: ArticleSection) {
+    const article = await getNewsBySlug(slug)
+    if (!article) notFound()
+    const path = articlePath(article)
+    if (path !== `/${section}/${slug}`) permanentRedirect(path)
+    return article
+}
+
 async function _fetchBreakingNews(limit: number): Promise<News[]> {
 
 
     const { data } = await database
         .table('news')
         .select(`
-          id, title, slug, excerpt, cover_image, cover_alt,
+          id, title, slug, is_news, excerpt, cover_image, cover_alt,
           published_at,
           category:news_categories(name,slug,color)
         `)
         .eq('status', 'published')
+        .eq('is_news', true)
         .eq('is_breaking', true)
         .order('published_at', { ascending: false })
         .limit(limit)
@@ -157,7 +163,7 @@ async function _fetchTrendingNews(limit: number): Promise<News[]> {
     const { data } = await database
         .table('news')
         .select(`
-          id, title, slug, cover_image, cover_alt, views, likes, published_at,
+          id, title, slug, is_news, cover_image, cover_alt, views, likes, published_at,
           category:news_categories(name,slug,color)
         `)
         .eq('status', 'published')
@@ -213,7 +219,7 @@ export async function getHomeBlogs(
         const [f, e, l] = await Promise.all([
             featured ? Promise.resolve(featured) : getFeaturedNews(limit),
             editorPicks ? Promise.resolve(editorPicks) : getEditorPicks(limit),
-            latest ? Promise.resolve(latest) : getNews({}, { limit, sort: 'published_at', order: 'desc' }).then(r => r.data),
+            latest ? Promise.resolve(latest) : getNews({ section: 'blog' }, { limit, sort: 'published_at', order: 'desc' }).then(r => r.data),
         ])
         featured = f
         editorPicks = e
@@ -224,7 +230,7 @@ export async function getHomeBlogs(
     const combined: News[] = []
 
     for (const article of [...featured, ...editorPicks, ...latest]) {
-        if (seen.has(article.id)) continue
+        if (article.is_news || seen.has(article.id)) continue
         seen.add(article.id)
         combined.push(article)
         if (combined.length >= limit) break
@@ -233,13 +239,14 @@ export async function getHomeBlogs(
     return combined
 }
 
-async function _fetchRelatedNews(newsId: string, categoryId?: string, limit = 4): Promise<News[]> {
+async function _fetchRelatedNews(newsId: string, isNews: boolean, categoryId?: string, limit = 4): Promise<News[]> {
 
 
     let query = database
         .table('news')
-        .select('id, title, slug, cover_image, cover_alt, published_at, category:news_categories(name,slug)')
+        .select('id, title, slug, is_news, cover_image, cover_alt, published_at, category:news_categories(name,slug)')
         .eq('status', 'published')
+        .eq('is_news', isNews)
         .neq('id', newsId)
 
     if (categoryId) query = query.eq('category_id', categoryId)
@@ -251,10 +258,11 @@ async function _fetchRelatedNews(newsId: string, categoryId?: string, limit = 4)
     return (data ?? []) as unknown as News[]
 }
 
-export const getRelatedNews = async (newsId: string, categoryId?: string, limit = 4): Promise<News[]> => {
+export const getRelatedNews = async (article: News, limit = 4): Promise<News[]> => {
+    const { id, category_id, is_news = false } = article
     const articles = await unstable_cache(
-        () => _fetchRelatedNews(newsId, categoryId, limit),
-        [`related-news-${newsId}-${categoryId || 'none'}-${limit}`],
+        () => _fetchRelatedNews(id, is_news, category_id, limit),
+        [`related-news-${id}-${is_news}-${category_id || 'none'}-${limit}`],
         { revalidate: 300, tags: ['news'] }
     )()
     return availableArticleListImages(articles)
@@ -341,6 +349,7 @@ export async function searchFeaturedBlogs(query: string, limit = 4): Promise<New
         .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
+        .eq('is_news', false)
         .eq('is_featured', true)
         .whereAny([['title', 'ILIKE', pattern], ['excerpt', 'ILIKE', pattern]])
         .order('published_at', { ascending: false })
@@ -354,6 +363,7 @@ export async function searchFeaturedBlogs(query: string, limit = 4): Promise<New
         .table('news')
         .select(ARTICLE_SELECT)
         .eq('status', 'published')
+        .eq('is_news', false)
         .eq('is_featured', true)
         .order('published_at', { ascending: false })
         .limit(limit)

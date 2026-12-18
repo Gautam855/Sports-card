@@ -1,10 +1,11 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import Image from 'next/image'
 import {
-    LayoutDashboard, Users, Users2, Bell, Zap, ChevronRight, LogOut,
+    LayoutDashboard, Users, Users2, Bell, Zap, ChevronDown, ChevronRight, LogOut,
     PenTool, ShoppingBag, Code2, Key, Activity, FileText, FolderTree,
 } from 'lucide-react'
 
@@ -14,7 +15,7 @@ import { useRouter } from 'next/navigation'
 
 const NAV_ITEMS = [
     { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
-    { label: 'Blogs', href: '/admin/blogs', icon: PenTool },
+    { label: 'Blogs & News', href: '/admin/blogs', icon: PenTool },
     { label: 'Categories', href: '/admin/categories', icon: FolderTree },
     { label: 'Pages', href: '/admin/pages', icon: FileText },
     { label: 'Team Players', href: '/admin/team-players', icon: Users2 },
@@ -33,6 +34,7 @@ interface AdminSidebarProps {
 
 export function AdminSidebar({ profile }: AdminSidebarProps) {
     const pathname = usePathname()
+    const [menuOpen, setMenuOpen] = useState(false)
     const router = useRouter()
     const { logout } = useAuth()
 
@@ -42,9 +44,19 @@ export function AdminSidebar({ profile }: AdminSidebarProps) {
     }
 
     return (
-        <aside className="w-64 flex-shrink-0 border-r border-border bg-card/50 flex flex-col min-h-screen sticky top-0">
+        <aside className="w-full flex-shrink-0 border-b md:border-b-0 md:border-r border-border bg-card/50 flex flex-col md:w-64 md:min-h-screen md:sticky md:top-0">
+            <button
+                type="button"
+                aria-expanded={menuOpen}
+                aria-controls="admin-navigation"
+                className="flex items-center justify-between p-4 text-sm font-semibold md:hidden"
+                onClick={() => setMenuOpen(open => !open)}
+            >
+                Admin menu
+                <ChevronDown className={cn('h-4 w-4', menuOpen && 'rotate-180')} />
+            </button>
             {/* Logo */}
-            <div className="p-6 border-b border-border">
+            <div className="hidden md:block p-6 border-b border-border">
                 <Link href="/" className="flex items-center gap-2">
                     <div className="w-7 h-7 bg-brand-600 rounded-lg flex items-center justify-center">
                         <Zap className="w-4 h-4 text-white" fill="white" />
@@ -55,13 +67,15 @@ export function AdminSidebar({ profile }: AdminSidebarProps) {
             </div>
 
             {/* Navigation */}
-            <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
+            <nav id="admin-navigation" aria-label="Admin" className={cn('flex-1 p-4 space-y-1 overflow-y-auto md:block', !menuOpen && 'hidden')}>
                 {NAV_ITEMS.map((item) => {
-                    const isActive = pathname === item.href || pathname.startsWith(item.href + '/')
+                    const isActive = pathname === item.href || pathname.startsWith(item.href + '/') ||
+                        (item.href === '/admin/blogs' && pathname === '/admin/news')
                     return (
                         <Link
                             key={item.href}
                             href={item.href}
+                            onClick={() => setMenuOpen(false)}
                             className={cn(
                                 'flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors group',
                                 isActive
@@ -78,7 +92,7 @@ export function AdminSidebar({ profile }: AdminSidebarProps) {
             </nav>
 
             {/* Profile */}
-            <div className="p-4 border-t border-border">
+            <div className={cn('p-4 border-t border-border md:block', !menuOpen && 'hidden')}>
                 <div className="flex items-center gap-3 mb-3">
                     {profile.avatar_url ? (
                         <Image src={profile.avatar_url} alt={profile.username} width={36} height={36} className="rounded-full" />

@@ -1,5 +1,6 @@
 'use client'
 
+import { articlePath } from '@/lib/article-routing'
 import Link from 'next/link'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
@@ -14,7 +15,7 @@ interface BlogCardProps {
 
 export function BlogCard({ blog, className }: BlogCardProps) {
     return (
-        <Link href={`/blog/${blog.slug}`}>
+        <Link href={articlePath(blog)}>
             <motion.div
                 whileHover={{ y: -4 }}
                 transition={{ duration: 0.3, ease: 'easeOut' }}

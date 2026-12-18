@@ -62,6 +62,7 @@ export function NewsEditorClient({ article, categories, sports, categoryId, spor
         startTransition(async () => {
             const payload = {
                 ...data,
+                is_news: true,
                 category_id: selectedCategoryId || null,
                 sport_id: selectedSportId || null,
                 published_at: data.status === 'published' ? new Date().toISOString() : null,

@@ -77,7 +77,7 @@ export function LatestNewsAndBlog({ news, blog }: { news?: News[]; blog?: News }
                         <h2 className="home-section-title mb-5">Featured Blog</h2>
                         <div className="home-card flex flex-col overflow-hidden group">
                             <Link
-                                {...getArticleLinkProps(blog, 'blog')}
+                                {...getArticleLinkProps(blog)}
                                 className="relative block w-full aspect-[16/10] overflow-hidden bg-slate-100 flex-shrink-0"
                             >
                                 {getCoverImage(blog) ? (
@@ -98,7 +98,7 @@ export function LatestNewsAndBlog({ news, blog }: { news?: News[]; blog?: News }
                             <div className="p-4 sm:p-5 flex flex-col gap-3 min-w-0">
                                 <span className="home-category">{getCategoryName(blog.category)}</span>
 
-                                <Link {...getArticleLinkProps(blog, 'blog')} className="min-w-0">
+                                <Link {...getArticleLinkProps(blog)} className="min-w-0">
                                     <h3 className="font-bold text-base sm:text-lg leading-snug text-slate-900 group-hover:text-red-600 transition-colors line-clamp-2">
                                         {blog.title}
                                     </h3>
@@ -127,7 +127,7 @@ export function LatestNewsAndBlog({ news, blog }: { news?: News[]; blog?: News }
                                 </div>
 
                                 <Link
-                                    {...getArticleLinkProps(blog, 'blog')}
+                                    {...getArticleLinkProps(blog)}
                                     className="home-btn-dark w-full text-center mt-1"
                                 >
                                     Read Blog

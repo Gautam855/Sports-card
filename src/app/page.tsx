@@ -11,6 +11,7 @@ import {
 } from '@/lib/api/news'
 import { FeaturedHero } from '@/components/home/FeaturedHero'
 import { BreakingNewsStrip } from '@/components/home/BreakingNewsStrip'
+import { articleSection, SITE_URL } from '@/lib/article-routing'
 import type { News } from '@/lib/types'
 
 // Below-fold sections — dynamic import keeps them out of the initial JS bundle
@@ -27,12 +28,12 @@ export const metadata: Metadata = {
     description:
         'Stay connected with sportslnv.com for most popular sports blogs on cricket, tennis, football and more. Get expert analysis, in-depth about breaking sports news.',
     alternates: {
-        canonical: process.env.NEXT_PUBLIC_SITE_URL || 'https://sportslnv.com',
+        canonical: SITE_URL,
     },
     openGraph: {
         type: 'website',
         locale: 'en_US',
-        url: process.env.NEXT_PUBLIC_SITE_URL || 'https://sportslnv.com',
+        url: SITE_URL,
         siteName: 'SportsLNV',
         title: 'Sports News and Popular Sports Blogs',
         description:
@@ -66,14 +67,16 @@ export default async function HomePage() {
         featuredResult,
         trendingResult,
         serpNewsResult,
-        latestResult,
+        newsResult,
+        blogResult,
         editorPicksResult,
         breakingResult,
     ] = await Promise.allSettled([
         getFeaturedNews(6),
         getTrendingNews(10),
         getRealTimeNews('top sports news today', 8),
-        getNews({}, { limit: 12, sort: 'published_at', order: 'desc' }),
+        getNews({ section: 'news' }, { limit: 10 }),
+        getNews({ section: 'blog' }, { limit: 10 }),
         getEditorPicks(4),
         getBreakingNews(6),
     ])
@@ -81,25 +84,24 @@ export default async function HomePage() {
     const featured = (featuredResult.status === 'fulfilled' ? featuredResult.value : []) as News[]
     const trending = (trendingResult.status === 'fulfilled' ? trendingResult.value : []) as News[]
     const serpNews = (serpNewsResult.status === 'fulfilled' ? serpNewsResult.value : []) as News[]
-    const latest = (latestResult.status === 'fulfilled' ? latestResult.value.data : []) as News[]
+    const news = newsResult.status === 'fulfilled' ? newsResult.value.data : []
+    const latestBlogs = blogResult.status === 'fulfilled' ? blogResult.value.data : []
+    const latest = [...news, ...latestBlogs].sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at))
     const editorPicks = (editorPicksResult.status === 'fulfilled' ? editorPicksResult.value : []) as News[]
     const breaking = (breakingResult.status === 'fulfilled' ? breakingResult.value : []) as News[]
 
-    // Build blogs from already-fetched data — no extra getHomeBlogs() call needed
-    const blogs = dedupeArticles([...featured, ...editorPicks, ...latest]).slice(0, 10)
+    const blogs = dedupeArticles([...featured, ...editorPicks, ...latestBlogs]).filter(item => articleSection(item) === 'blog').slice(0, 10)
 
     const heroArticles = dedupeArticles([...featured, ...serpNews, ...latest]).slice(0, 5)
-    const breakingNews = [...breaking, ...serpNews.slice(0, 5)].slice(0, 5)
-    const latestNewsGrid = dedupeArticles([...serpNews, ...latest]).slice(0, 5)
     const trendingSidebar = dedupeArticles([...trending, ...latest, ...serpNews]).slice(0, 10)
     const popularArticles = trending.slice(0, 10)
 
     return (
         <div className="home-page flex flex-col">
             <FeaturedHero articles={heroArticles} />
-            <BreakingNewsStrip news={breakingNews} />
+            <BreakingNewsStrip news={breaking} />
             {trending.length > 0 && <TrendingStories stories={trending.slice(0, 10)} />}
-            <LatestNewsTrendingSection news={latestNewsGrid} trending={trendingSidebar} />
+            {news.length > 0 && <LatestNewsTrendingSection news={news} trending={trendingSidebar} />}
             <LatestFromBlogSection blogs={blogs} />
             <ExploreSports />
             {editorPicks.length > 0 && (

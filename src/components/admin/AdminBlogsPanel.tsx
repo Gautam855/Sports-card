@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { articlePath, articleSection, type ArticleSection } from '@/lib/article-routing'
 import Link from 'next/link'
 import {
     PenTool, Plus, Eye, Calendar, Edit, FileText, Search, Filter,
@@ -28,6 +29,7 @@ interface BlogCategory {
 }
 
 interface BlogRow {
+    is_news: boolean
     id: string
     title: string
     slug: string
@@ -71,7 +73,9 @@ const SORT_OPTIONS: { value: SortOption; label: string }[] = [
     { value: 'title_desc', label: 'Title Z → A' },
 ]
 
-export function AdminBlogsPanel() {
+type SectionFilter = 'all' | ArticleSection
+
+export function AdminBlogsPanel({ initialSection = 'all' }: { initialSection?: SectionFilter }) {
     const { getToken } = useAuth()
     const [blogs, setBlogs] = useState<BlogRow[]>([])
     const [categories, setCategories] = useState<BlogCategory[]>([])
@@ -82,6 +86,7 @@ export function AdminBlogsPanel() {
 
     const [search, setSearch] = useState('')
     const [sort, setSort] = useState<SortOption>('recent')
+    const [sectionFilter, setSectionFilter] = useState<SectionFilter>(initialSection)
     const [statusFilter, setStatusFilter] = useState('all')
     const [categoryFilter, setCategoryFilter] = useState('all')
     const [authorFilter, setAuthorFilter] = useState('all')
@@ -154,12 +159,13 @@ export function AdminBlogsPanel() {
 
             return (
                 matchesSearch &&
+                (sectionFilter === 'all' || articleSection(blog) === sectionFilter) &&
                 matchesStatus &&
                 matchesCategory &&
                 matchesAuthor &&
                 matchesTri(blog.is_featured, featuredFilter) &&
                 matchesTri(blog.is_editor_pick, editorPickFilter) &&
-                matchesTri(blog.is_breaking, breakingFilter) &&
+                matchesTri(blog.is_news && blog.is_breaking, breakingFilter) &&
                 matchesDate(blog)
             )
         })
@@ -186,11 +192,12 @@ export function AdminBlogsPanel() {
 
         return result
     }, [
-        blogs, search, sort, statusFilter, categoryFilter, authorFilter,
+        blogs, search, sort, sectionFilter, statusFilter, categoryFilter, authorFilter,
         featuredFilter, editorPickFilter, breakingFilter, dateFilter,
     ])
 
     const activeFilterCount = [
+        sectionFilter !== 'all',
         statusFilter !== 'all',
         categoryFilter !== 'all',
         authorFilter !== 'all',
@@ -209,11 +216,12 @@ export function AdminBlogsPanel() {
 
     useEffect(() => {
         setCurrentPage(1)
-    }, [search, sort, statusFilter, categoryFilter, authorFilter, featuredFilter, editorPickFilter, breakingFilter, dateFilter, pageSize])
+    }, [search, sort, sectionFilter, statusFilter, categoryFilter, authorFilter, featuredFilter, editorPickFilter, breakingFilter, dateFilter, pageSize])
 
     function resetFilters() {
         setSearch('')
         setSort('recent')
+        setSectionFilter('all')
         setStatusFilter('all')
         setCategoryFilter('all')
         setAuthorFilter('all')
@@ -230,10 +238,10 @@ export function AdminBlogsPanel() {
                 <div>
                     <h1 className="text-3xl font-bold font-display flex items-center gap-3">
                         <PenTool className="w-8 h-8 text-primary" />
-                        Blog Management
+                        Blog &amp; News
                     </h1>
                     <p className="text-muted-foreground mt-1">
-                        Filter, sort and manage all blog articles
+                        Manage blog posts and news articles
                     </p>
                 </div>
                 <Link
@@ -280,6 +288,20 @@ export function AdminBlogsPanel() {
                 </div>
 
                 <div className="p-4 space-y-4">
+                    <div role="group" aria-label="Article section" className="inline-flex gap-1 rounded-lg bg-muted p-1">
+                        {(['all', 'blog', 'news'] as const).map(section => (
+                            <button
+                                key={section}
+                                type="button"
+                                aria-pressed={sectionFilter === section}
+                                onClick={() => setSectionFilter(section)}
+                                className={cn('rounded-md px-4 py-1.5 text-sm font-medium transition-colors',
+                                    sectionFilter === section ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+                            >
+                                {section === 'all' ? 'All' : section === 'news' ? 'News' : 'Blog'}
+                            </button>
+                        ))}
+                    </div>
                     <div className="relative">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                         <Input
@@ -380,7 +402,7 @@ export function AdminBlogsPanel() {
             {/* Table */}
             <div className="bg-card border border-border rounded-2xl overflow-hidden">
                 <div className="p-5 border-b border-border bg-muted/30 flex items-center justify-between">
-                    <h3 className="font-bold text-lg">All Blog Posts</h3>
+                    <h3 className="font-bold text-lg">Articles</h3>
                     <span className="text-xs text-muted-foreground">
                         Showing {filtered.length} of {blogs.length} articles
                     </span>
@@ -446,13 +468,16 @@ export function AdminBlogsPanel() {
                                                 <div className="min-w-0">
                                                     <p className="font-semibold line-clamp-1">{blog.title}</p>
                                                     <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                                        <FlagBadge icon={blog.is_news ? FileText : PenTool}
+                                                            label={blog.is_news ? 'News' : 'Blog'}
+                                                            cls={blog.is_news ? 'text-blue-600 bg-blue-500/10' : 'text-violet-600 bg-violet-500/10'} />
                                                         {blog.is_featured && (
                                                             <FlagBadge icon={Star} label="Featured" cls="text-amber-600 bg-amber-500/10" />
                                                         )}
                                                         {blog.is_editor_pick && (
                                                             <FlagBadge icon={Trophy} label="Pick" cls="text-blue-600 bg-blue-500/10" />
                                                         )}
-                                                        {blog.is_breaking && (
+                                                        {blog.is_news && blog.is_breaking && (
                                                             <FlagBadge icon={Zap} label="Breaking" cls="text-red-600 bg-red-500/10" />
                                                         )}
                                                     </div>
@@ -517,7 +542,7 @@ export function AdminBlogsPanel() {
                                         <td className="px-4 py-3">
                                             <div className="flex items-center justify-end gap-1.5">
                                                 <Link
-                                                    href={`/blog/${blog.slug}`}
+                                                    href={articlePath(blog)}
                                                     target="_blank"
                                                     className="p-1.5 rounded-lg hover:bg-muted transition-colors"
                                                     title="View"

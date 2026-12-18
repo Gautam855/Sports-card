@@ -1,8 +1,11 @@
 import type { NextConfig } from 'next'
 import { legacyRedirects } from './src/lib/legacy-redirects'
+import { seoRedirects } from './src/lib/seo-redirects'
 
 const nextConfig: NextConfig = {
     output: 'standalone',
+    // Run the explicit 301 rules before the usual trailing slash normalization.
+    skipTrailingSlashRedirect: true,
     outputFileTracingExcludes: {
         '*': ['./.env*', './storage/**/*', './migration-export/**/*', './backups/**/*', './tests/**/*', './scratch/**/*', './supabase/**/*'],
     },
@@ -67,6 +70,9 @@ const nextConfig: NextConfig = {
     },
     async redirects() {
         return [
+            ...Array.from(seoRedirects, ([source, destination]) => ({ source, destination, statusCode: 301 as const }))
+                .filter(rule => !rule.source.startsWith('/_next/')),
+            { source: '/:path+/', destination: '/:path+', permanent: true },
             ...legacyRedirects,
             {
                 source: '/',

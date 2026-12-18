@@ -59,7 +59,7 @@ export function LatestFromBlogSection({ blogs }: { blogs?: News[] }) {
                                 className="group flex flex-col rounded-2xl overflow-hidden bg-slate-800/50 border border-slate-700/60 hover:border-red-500/40 hover:shadow-xl hover:shadow-red-900/10 transition-all duration-300"
                             >
                                 <Link
-                                    {...getArticleLinkProps(blog, 'blog')}
+                                    {...getArticleLinkProps(blog)}
                                     className="relative block aspect-[16/10] overflow-hidden bg-slate-800"
                                 >
                                     {coverImage ? (
@@ -104,7 +104,7 @@ export function LatestFromBlogSection({ blogs }: { blogs?: News[] }) {
                                         </span>
                                     </div>
 
-                                    <Link {...getArticleLinkProps(blog, 'blog')} className="min-w-0 flex-1">
+                                    <Link {...getArticleLinkProps(blog)} className="min-w-0 flex-1">
                                         <h3 className="font-bold text-base text-white leading-snug line-clamp-2 group-hover:text-red-400 transition-colors mb-2">
                                             {blog.title}
                                         </h3>

@@ -1,8 +1,10 @@
+import { SITE_URL as siteUrl } from '@/lib/article-routing'
+import { landingCandidates, resolveLandingPage } from '@/lib/landing-pages'
 import { connection } from 'next/server'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import Image from 'next/image'
-import { database } from '@/lib/db-query'
+import { sql } from '@/lib/db'
 import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
 
@@ -12,17 +14,23 @@ interface PageParams {
 
 export const revalidate = 600
 
+type PageRecord = {
+    slug: string
+    title: string
+    page_title: string | null
+    meta_title: string | null
+    meta_description: string | null
+    banner_image: string | null
+    html_content: string
+}
+
 async function _fetchPage(slug: string) {
-
-    const { data, error } = await database
-        .table('custom_pages')
-        .select('id, title, slug, page_title, meta_title, meta_description, banner_image, html_content, status, created_at, updated_at')
-        .eq('slug', slug)
-        .eq('status', 'published')
-        .single()
-
-    if (error || !data) return null
-    return data
+    const { rows } = await sql<PageRecord>(
+        `SELECT slug, title, page_title, meta_title, meta_description, banner_image, html_content
+         FROM custom_pages WHERE slug = ANY($1) AND status = 'published'`,
+        [landingCandidates(slug)]
+    )
+    return resolveLandingPage(slug, rows)
 }
 
 const getPage = cache(async (slug: string) => {
@@ -41,8 +49,6 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
     if (!page) {
         return { title: 'Page Not Found' }
     }
-
-    const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://sportslnv.com'
 
     return {
         title: page.meta_title || page.page_title || page.title,

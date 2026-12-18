@@ -201,7 +201,7 @@ export default async function SportPage({ params }: { params: Promise<{ slug: st
 
             <div className="container-wide py-10">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-                    <h2 className="text-2xl font-bold">Latest {sport.name} News</h2>
+                    <h2 className="text-2xl font-bold">Latest {sport.name} Stories</h2>
                     <Link href="/news" className="home-view-all">
                         View all news →
                     </Link>

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { searchNews, getRecentArticles, getRealTimeNews } from '@/lib/api/news'
+import { articlePath, articleSection } from '@/lib/article-routing'
 import type { News } from '@/lib/types'
 
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
@@ -9,7 +10,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T
     ])
 }
 
-function mapArticle(a: News, hrefPrefix: 'news' | 'blog') {
+function mapArticle(a: News) {
     return {
         id: a.id,
         title: a.title,
@@ -18,7 +19,7 @@ function mapArticle(a: News, hrefPrefix: 'news' | 'blog') {
         cover_image: a.cover_image,
         published_at: a.published_at,
         category: a.category,
-        href: `/${hrefPrefix}/${a.slug}`,
+        href: articlePath(a),
     }
 }
 
@@ -50,8 +51,8 @@ export async function GET(request: Request) {
         }
     }
 
-    const news = articles.slice(0, 6).map((a) => mapArticle(a, 'news'))
-    const blogs = articles.slice(0, 6).map((a) => mapArticle(a, 'blog'))
+    const news = articles.filter(a => articleSection(a) === 'news').slice(0, 6).map(mapArticle)
+    const blogs = articles.filter(a => articleSection(a) === 'blog').slice(0, 6).map(mapArticle)
 
     // External sources with timeout so search doesn't hang
     const [serpNews] = await Promise.all([
@@ -68,17 +69,11 @@ export async function GET(request: Request) {
         external: true,
     }))
 
-    // If still nothing at all, return recent as both news & blogs
     if (!news.length && !blogs.length && !liveNews.length) {
-        const recent = await getRecentArticles(6)
-        const fallbackNews = recent.map((a) => mapArticle(a, 'news'))
-        const fallbackBlogs = recent.map((a) => mapArticle(a, 'blog'))
-        return NextResponse.json({
-            news: fallbackNews,
-            blogs: fallbackBlogs,
-            highlights: [],
-            liveNews: [],
-        })
+        for (const article of await getRecentArticles(6)) {
+            const section = articleSection(article) === 'news' ? news : blogs
+            if (section.length < 6) section.push(mapArticle(article))
+        }
     }
 
     return NextResponse.json({ news, blogs, highlights: [], liveNews })

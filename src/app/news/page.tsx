@@ -1,41 +1,38 @@
+import { Fragment } from 'react'
+import { SITE_URL } from '@/lib/article-routing'
 import { connection } from 'next/server'
-import { getNews, getRealTimeNews } from '@/lib/api/news'
+import { getNews } from '@/lib/api/news'
+import { Pagination } from '@/components/ui/Pagination'
 import { NewsCard } from '@/components/news/NewsCard'
 import { InFeedAd, DisplayAd } from '@/components/ads/AdSenseSlot'
 
-export default async function NewsPage() {
-    await connection()
-  const [{ data: localArticles }, realTimeArticles] = await Promise.all([
-    getNews(),
-    getRealTimeNews("latest sports breaking news", 200)
-  ])
+export const metadata = {
+  title: 'Latest Sports News',
+  alternates: { canonical: SITE_URL + '/news' },
+  openGraph: { title: 'Latest Sports News', url: SITE_URL + '/news' },
+}
 
-
-  // Combine real-time news from Google News with our local database articles
-  const allArticles = [...realTimeArticles, ...localArticles]
+export default async function NewsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+  await connection()
+  const { page } = await searchParams
+  const currentPage = Math.max(1, parseInt(page || '1', 10) || 1)
+  const { data: articles, count, limit, total_pages } = await getNews({ section: 'news' }, { page: currentPage })
 
   return (
     <div className="container-wide py-10">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-        <h1 className="text-3xl font-bold">Latest Sports News</h1>
-        <div className="flex items-center gap-2 px-3 py-1 bg-red-500/10 rounded-full border border-red-500/20">
-          <span className="flex h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-          <span className="text-[10px] font-bold text-red-500 uppercase tracking-widest">Real-time Updates</span>
-        </div>
-      </div>
-
+      <h1 className="text-3xl font-bold mb-8">Latest Sports News</h1>
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {allArticles.length > 0 ? (
-          allArticles.map((article, index) => (
-            <>
-              <NewsCard key={article.id} article={article} />
+        {articles.length > 0 ? (
+          articles.map((article, index) => (
+            <Fragment key={article.id}>
+              <NewsCard article={article} />
               {/* In-Feed Ad after every 6th card */}
-              {(index + 1) % 6 === 0 && index < allArticles.length - 1 && (
+              {(index + 1) % 6 === 0 && index < articles.length - 1 && (
                 <div key={`ad-${index}`} className="col-span-1 md:col-span-2 lg:col-span-3">
                   <InFeedAd />
                 </div>
               )}
-            </>
+            </Fragment>
           ))
         ) : (
           <div className="col-span-full py-20 text-center">
@@ -44,8 +41,12 @@ export default async function NewsPage() {
         )}
       </div>
 
-      {/* Display Ad after news grid */}
-      <DisplayAd className="mt-8" />
+      {articles.length > 0 && (
+        <>
+          <DisplayAd className="mt-8" />
+          <Pagination baseUrl="/news" currentPage={currentPage} totalPages={total_pages} totalCount={count} limit={limit} className="mt-8" />
+        </>
+      )}
     </div>
   )
 }

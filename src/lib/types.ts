@@ -21,6 +21,7 @@ export interface News {
   cover_image?: string;
   cover_alt?: string;
   published_at: string;
+  is_news?: boolean;
   is_breaking?: boolean;
   is_featured?: boolean;
   is_editor_pick?: boolean;
@@ -54,6 +55,7 @@ export interface PaginatedResponse<T> {
 }
 
 export interface NewsFilters {
+  section?: 'blog' | 'news';
   sport?: string;
   category?: string;
   featured?: boolean;

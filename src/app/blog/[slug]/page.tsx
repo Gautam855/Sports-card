@@ -1,7 +1,8 @@
 import { connection } from 'next/server'
 import type { Metadata } from 'next'
-import { getNewsBySlug, getRelatedNews } from '@/lib/api/news'
-import { redirect, notFound } from 'next/navigation'
+import { getSectionArticle, getRelatedNews } from '@/lib/api/news'
+import { SITE_URL, articlePath } from '@/lib/article-routing'
+import { ArticleCover } from '@/components/news/ArticleCover'
 import Image from 'next/image'
 import Link from 'next/link'
 import { formatDate } from '@/lib/utils'
@@ -19,22 +20,18 @@ import { TeamPlayersSection } from '@/components/blog/TeamPlayersSection'
 
 interface Props { params: Promise<{ slug: string }> }
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://sportslnv.com'
-
 export const revalidate = 600
 
 /** Dynamic SEO metadata */
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     await connection()
     const { slug } = await params
-    const article = await getNewsBySlug(slug)
-
-    if (!article) return { title: 'Blog Not Found' }
+    const article = await getSectionArticle(slug, 'blog')
 
     const title = article.meta_title || article.title
     const description = article.meta_description || article.excerpt || article.title
     const image = article.cover_image || article.og_image
-    const url = `${SITE_URL}/blog/${slug}`
+    const url = SITE_URL + articlePath(article)
 
     return {
         title: title,
@@ -58,7 +55,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             images: image ? [image] : undefined,
         },
         alternates: {
-            canonical: article.canonical_url || url,
+            canonical: url,
         },
     }
 }
@@ -66,15 +63,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BlogDetailPage({ params }: Props) {
     await connection()
     const { slug } = await params
-    const article = await getNewsBySlug(slug)
+    const article = await getSectionArticle(slug, 'blog')
 
-    if (!article) {
-        redirect('/blog')
-    }
-
-    const related = await getRelatedNews(article.id, article.category_id, 3)
+    const related = await getRelatedNews(article, 3)
     const comments = await getComments(article.id)
-    const postUrl = `${SITE_URL}/blog/${slug}`
+    const postUrl = SITE_URL + articlePath(article)
     const readTime = article.read_time_mins || 5
 
     // JSON-LD Structured Data for SEO
@@ -83,7 +76,7 @@ export default async function BlogDetailPage({ params }: Props) {
         '@type': 'BlogPosting',
         headline: article.title,
         description: article.excerpt || article.meta_description || article.title,
-        image: article.cover_image || undefined,
+        image: article.cover_image ? new URL(article.cover_image, SITE_URL).href : undefined,
         datePublished: article.published_at,
         dateModified: article.published_at,
         author: {
@@ -122,95 +115,75 @@ export default async function BlogDetailPage({ params }: Props) {
             <ViewTracker contentId={article.id} contentType="news" />
 
             <article className="min-h-screen">
-                {/* Hero Section */}
-                <header className="relative">
-                    {article.cover_image && (
-                        <div className="relative h-[50vh] md:h-[60vh] overflow-hidden">
-                            <Image
-                                src={article.cover_image}
-                                alt={article.cover_alt || article.title}
-                                fill
-                                priority
-                                className="object-cover"
-                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 80vw, 1200px"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
-                        </div>
-                    )}
+                <header className="container-wide pt-10">
+                    <div className="max-w-4xl mx-auto">
+                        {/* Breadcrumbs */}
+                        <nav className="flex items-center gap-2 text-xs text-muted-foreground mb-6" aria-label="Breadcrumb">
+                            <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
+                            <ChevronRight className="w-3 h-3" />
+                            <Link href="/blog" className="hover:text-foreground transition-colors">Blog</Link>
+                            <ChevronRight className="w-3 h-3" />
+                            <span className="text-foreground font-medium line-clamp-1">{article.title}</span>
+                        </nav>
 
-                    <div className={`container-wide relative ${article.cover_image ? '-mt-40 z-10' : 'pt-10'}`}>
-                        <div className="max-w-4xl mx-auto">
-                            {/* Breadcrumbs */}
-                            <nav className="flex items-center gap-2 text-xs text-muted-foreground mb-6" aria-label="Breadcrumb">
-                                <Link href="/" className="hover:text-foreground transition-colors">Home</Link>
-                                <ChevronRight className="w-3 h-3" />
-                                <Link href="/blog" className="hover:text-foreground transition-colors">Blog</Link>
-                                <ChevronRight className="w-3 h-3" />
-                                <span className="text-foreground font-medium line-clamp-1">{article.title}</span>
-                            </nav>
+                        {/* Category Badge */}
+                        {article.category && (
+                            <span
+                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-4"
+                                style={{ backgroundColor: `${article.category.color}20`, color: article.category.color || 'var(--primary)' }}
+                            >
+                                <Tag className="w-3 h-3" />
+                                {article.category.name}
+                            </span>
+                        )}
 
-                            {/* Category Badge */}
-                            {article.category && (
-                                <span
-                                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest mb-4"
-                                    style={{ backgroundColor: `${article.category.color}20`, color: article.category.color || 'var(--primary)' }}
-                                >
-                                    <Tag className="w-3 h-3" />
-                                    {article.category.name}
-                                </span>
-                            )}
+                        {/* Title */}
+                        <h1 className="text-3xl md:text-5xl font-black leading-tight tracking-tight mb-6">
+                            {article.title}
+                        </h1>
 
-                            {/* Title */}
-                            <h1 className="text-3xl md:text-5xl font-black leading-tight tracking-tight mb-6">
-                                {article.title}
-                            </h1>
-
-                            {/* Excerpt */}
-                            {article.excerpt && (
-                                <p className="text-lg text-muted-foreground leading-relaxed mb-6 max-w-3xl">
-                                    {article.excerpt}
-                                </p>
-                            )}
-
-                            {/* Meta Row */}
-                            <div className="flex flex-wrap items-center gap-6 pb-6 border-b border-border">
-                                {/* Author */}
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center overflow-hidden">
-                                        {article.author?.avatar_url ? (
-                                            <Image src={article.author.avatar_url} alt={article.author.display_name || ''} width={40} height={40} className="object-cover" />
-                                        ) : (
-                                            <User className="w-5 h-5 text-primary" />
-                                        )}
-                                    </div>
-                                    <div>
-                                        <p className="text-sm font-bold">{article.author?.display_name || article.author?.username || 'SportsLNV Expert'}</p>
-                                        {article.author?.bio && (
-                                            <p className="text-[10px] text-muted-foreground line-clamp-1">{article.author.bio}</p>
-                                        )}
-                                    </div>
+                        {/* Meta Row */}
+                        <div className="flex flex-wrap items-center gap-6 mb-8">
+                            {/* Author */}
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center overflow-hidden">
+                                    {article.author?.avatar_url ? (
+                                        <Image src={article.author.avatar_url} alt={article.author.display_name || ''} width={40} height={40} className="object-cover" />
+                                    ) : (
+                                        <User className="w-5 h-5 text-primary" />
+                                    )}
                                 </div>
-
-                                <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                                    <span className="flex items-center gap-1.5">
-                                        <Calendar className="w-3.5 h-3.5" />
-                                        {formatDate(article.published_at)}
-                                    </span>
-                                    <span className="flex items-center gap-1.5">
-                                        <Clock className="w-3.5 h-3.5" />
-                                        {readTime} min read
-                                    </span>
-                                    <span className="flex items-center gap-1.5">
-                                        <Eye className="w-3.5 h-3.5" />
-                                        {(article.views || 0).toLocaleString()} views
-                                    </span>
-                                </div>
-
-                                <div className="ml-auto">
-                                    <ShareButtons url={postUrl} title={article.title} description={article.excerpt} />
+                                <div>
+                                    <p className="text-sm font-bold">{article.author?.display_name || article.author?.username || 'SportsLNV Expert'}</p>
+                                    {article.author?.bio && (
+                                        <p className="text-[10px] text-muted-foreground line-clamp-1">{article.author.bio}</p>
+                                    )}
                                 </div>
                             </div>
+
+                            <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                                <span className="flex items-center gap-1.5">
+                                    <Calendar className="w-3.5 h-3.5" />
+                                    {formatDate(article.published_at)}
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <Clock className="w-3.5 h-3.5" />
+                                    {readTime} min read
+                                </span>
+                                <span className="flex items-center gap-1.5">
+                                    <Eye className="w-3.5 h-3.5" />
+                                    {(article.views || 0).toLocaleString()} views
+                                </span>
+                            </div>
+
+                            <div className="ml-auto">
+                                <ShareButtons url={postUrl} title={article.title} description={article.excerpt} />
+                            </div>
                         </div>
+                        <ArticleCover article={article} />
+                        {article.excerpt && (
+                            <p className="mt-6 text-lg text-muted-foreground">{article.excerpt}</p>
+                        )}
                     </div>
                 </header>
 
@@ -222,7 +195,7 @@ export default async function BlogDetailPage({ params }: Props) {
                             <TableOfContents content={article.content || ''} />
                         </aside>
 
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                             <div className="md:hidden">
                                 <TableOfContents content={article.content || ''} />
                             </div>

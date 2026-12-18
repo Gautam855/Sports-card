@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS news (
  author_id uuid REFERENCES profiles(id) ON DELETE SET NULL,
  category_id uuid REFERENCES news_categories(id) ON DELETE SET NULL, sport_id uuid,
  status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','archived')),
+ is_news boolean NOT NULL DEFAULT false,
  is_featured boolean DEFAULT false, is_breaking boolean DEFAULT false, is_editor_pick boolean DEFAULT false,
  read_time_mins integer, views integer NOT NULL DEFAULT 0, likes integer NOT NULL DEFAULT 0,
  published_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()

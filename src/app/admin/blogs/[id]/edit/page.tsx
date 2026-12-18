@@ -45,7 +45,7 @@ export default function EditBlogPage() {
                     cover_alt: article.cover_alt || '',
                     meta_title: article.meta_title || '',
                     meta_description: article.meta_description || '',
-                    canonical_url: article.canonical_url || '',
+                    is_news: article.is_news ?? false,
                     is_breaking: article.is_breaking || false,
                     is_featured: article.is_featured || false,
                     is_editor_pick: article.is_editor_pick || false,

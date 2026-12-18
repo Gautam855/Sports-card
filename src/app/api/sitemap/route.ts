@@ -1,53 +1,30 @@
-import { database } from '@/lib/db-query'
 import { NextResponse } from 'next/server'
+import { sql } from '@/lib/db'
+import { articlePath, SITE_URL } from '@/lib/article-routing'
+import { seoRedirects } from '@/lib/seo-redirects'
+import { landingSlug } from '@/lib/landing-pages'
+import landingPages from '@/lib/sitemap-pages.json'
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.sportslnv.com'
+const insertAfter = '/blog/england-vs-dr-congo-live-stream-tv-channels-kick-off-guide'
 
-function url(path: string, lastmod?: string, priority = 0.7, changefreq = 'weekly') {
-    return `
+function xml(value: string) {
+    return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+}
+
+type Page = { slug: string; updated_at?: string }
+type Article = Page & { is_news: boolean }
+
+function buildSitemap(articles: Article[], pages: Page[]) {
+    const seen = new Set<string>()
+    function url(path: string, lastmod?: string, priority = 0.7, changefreq = 'weekly') {
+        if (seen.has(path) || seoRedirects.has(path)) return ''
+        seen.add(path)
+        return `
   <url>
-    <loc>${SITE_URL}${path}</loc>
-    ${lastmod ? `<lastmod>${lastmod}</lastmod>` : ''}
+    <loc>${xml(SITE_URL + path)}</loc>${lastmod ? `\n    <lastmod>${xml(lastmod)}</lastmod>` : ''}
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`
-}
-
-export async function GET() {
-
-
-    // 1. Fetch published news articles (in chunks to bypass 1000 row limit)
-    const news: { slug: string; updated_at?: string }[] = []
-    let newsFrom = 0
-    while (true) {
-        const { data, error } = await database
-            .table('news')
-            .select('slug,updated_at')
-            .eq('status', 'published')
-            .order('updated_at', { ascending: false })
-            .range(newsFrom, newsFrom + 999)
-
-        if (error || !data || data.length === 0) break
-        news.push(...data.map(row => ({ slug: row.slug, updated_at: row.updated_at })))
-        if (data.length < 1000) break
-        newsFrom += 1000
-    }
-
-    // 2. Fetch published custom pages (in chunks to bypass 1000 row limit)
-    const customPages: { slug: string; updated_at?: string }[] = []
-    let pageFrom = 0
-    while (true) {
-        const { data, error } = await database
-            .table('custom_pages')
-            .select('slug,updated_at')
-            .eq('status', 'published')
-            .order('updated_at', { ascending: false })
-            .range(pageFrom, pageFrom + 999)
-
-        if (error || !data || data.length === 0) break
-        customPages.push(...data.map(row => ({ slug: row.slug, updated_at: row.updated_at })))
-        if (data.length < 1000) break
-        pageFrom += 1000
     }
 
     const staticPages = [
@@ -75,18 +52,42 @@ export async function GET() {
         url('/correction-policy', undefined, 0.5, 'monthly'),
     ]
 
-    const newsUrls = news.map(n => url(`/news/${n.slug}`, n.updated_at, 0.8, 'weekly'))
-    const blogUrls = news.map(n => url(`/blog/${n.slug}`, n.updated_at, 0.8, 'weekly'))
-    const customPageUrls = customPages.map(p => url(`/${p.slug}`, p.updated_at, 0.7, 'weekly'))
+    // Keep published CMS pages even when they are absent from the spreadsheet.
+    // Listed pages appear in sheet order as soon as they are published.
+    const published = new Set(pages.map(page => page.slug))
+    const otherPages = new Map(pages.map(page => ['/' + landingSlug(page.slug, published), page]))
+    const listed: string[] = []
+    for (const path of landingPages) {
+        const page = otherPages.get(path)
+        if (!page) continue
+        listed.push(url(path, page.updated_at))
+        otherPages.delete(path)
+    }
+    const entries = [...staticPages]
+    for (const [path, page] of otherPages) entries.push(url(path, page.updated_at))
+    for (const article of articles) {
+        const path = articlePath(article)
+        entries.push(url(path, article.updated_at, 0.8))
+        if (path === insertAfter) entries.push(...listed.splice(0))
+    }
+    entries.push(...listed)
 
-    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+    return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
   xmlns:news="http://www.google.com/schemas/sitemap-news/0.9"
   xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  ${[...staticPages, ...customPageUrls, ...newsUrls, ...blogUrls].join('\n')}
+  ${entries.filter(Boolean).join('\n')}
 </urlset>`
+}
 
-    return new NextResponse(sitemap, {
+export async function GET() {
+    // These are direct PostgreSQL reads, with no REST row limit. Fail the request
+    // rather than caching a partial sitemap if either query fails.
+    const [articles, pages] = await Promise.all([
+        sql<Article>("SELECT slug, is_news, updated_at FROM news WHERE status = 'published' ORDER BY updated_at DESC, slug"),
+        sql<Page>("SELECT slug, updated_at FROM custom_pages WHERE status = 'published' ORDER BY updated_at DESC, slug"),
+    ])
+    return new NextResponse(buildSitemap(articles.rows, pages.rows), {
         headers: {
             'Content-Type': 'application/xml',
             'Cache-Control': 'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',

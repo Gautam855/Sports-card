@@ -61,11 +61,51 @@ try {
     const article = await request('/api/admin/blogs', { method: 'POST', body: { title: 'Fixture HTTP article', slug: suffix, content: '<p>HTTP smoke test content.</p>', status: 'published', category_id: categoryId, cover_image: uploaded.body.url }, status: 201 })
     articleId = article.body.article.id
     assert.equal(article.body.article.author_id, userId)
+    assert.equal(article.body.article.is_news, false)
     await request(`/api/admin/blogs/${articleId}`, { method: 'PUT', body: { title: 'Updated HTTP article', slug: suffix, content: '<p>Updated HTTP smoke test content.</p>', status: 'published', category_id: categoryId } })
     const list = await request('/api/admin/blogs')
     assert.ok(list.body.blogs.some(b => b.id === articleId && b.author.id === userId))
     const rendered = await request(`/blog/${suffix}`)
     assert.match(rendered.body, /Updated HTTP article/)
+    const checkArticle = async (section, opposite) => {
+        const path = `/${section}/${suffix}`
+        const { body } = await request(path, { headers: { 'User-Agent': 'Googlebot' } })
+        const canonical = body.match(/<link rel="canonical" href="([^"]+)"/g)
+        assert.equal(canonical?.length, 1)
+        assert.ok(canonical[0].endsWith(path + '"'))
+        const wrong = await fetch(base + `/${opposite}/${suffix}`, { redirect: 'manual' })
+        assert.ok([301, 308].includes(wrong.status), `Wrong section returned ${wrong.status}`)
+        assert.equal(new URL(wrong.headers.get('location'), base).pathname, path)
+        const saved = (await request(`/api/admin/blogs/${articleId}`)).body.article
+        assert.equal(saved.is_news, section === 'news')
+        assert.ok(saved.canonical_url.endsWith(path))
+        const { body: listing } = await request('/' + section)
+        const { body: otherListing } = await request('/' + opposite)
+        assert.ok(listing.includes(`href="${path}"`), `Missing ${path} in ${section} listing`)
+        assert.ok(!otherListing.includes(`href="${path}"`), `Duplicate ${path} in ${opposite} listing`)
+        const { body: sitemap } = await request('/sitemap.xml')
+        assert.ok(sitemap.includes(path + '</loc>'))
+        assert.ok(!sitemap.includes(`/${opposite}/${suffix}</loc>`))
+    }
+    await checkArticle('blog', 'news')
+    const editArticle = changes => request(`/api/admin/blogs/${articleId}`, {
+        method: 'PUT',
+        body: { title: 'Updated HTTP article', slug: suffix, content: '<p>Section change fixture.</p>', status: 'published', category_id: categoryId, ...changes },
+    })
+    await editArticle({ is_news: true })
+    await checkArticle('news', 'blog')
+    // Editing without an explicit flag preserves the section even if a stale URL is supplied.
+    await editArticle({ canonical_url: '/blog/' + suffix })
+    await checkArticle('news', 'blog')
+    await editArticle({ is_news: true, status: 'draft' })
+    for (const section of ['blog', 'news']) {
+        const { body: listing } = await request('/' + section)
+        assert.ok(!listing.includes(`href="/${section}/${suffix}"`))
+    }
+    await editArticle({ is_news: false })
+    await checkArticle('blog', 'news')
+    const moved = await request('/blogs', { status: 301 })
+    assert.equal(new URL(moved.response.headers.get('location'), base).pathname, '/blog')
     const custom = await request('/api/admin/pages', { method: 'POST', body: { title: 'Fixture page', slug: 'page-' + suffix, html_content: '<p>Persisted custom page fixture</p>', status: 'published' }, status: 201 })
     pageId = custom.body.page.id
     const page = await request('/page-' + suffix)

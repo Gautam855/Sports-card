@@ -1,5 +1,6 @@
 'use client'
 
+import { getArticleHref } from '@/lib/article-links'
 import Link from 'next/link'
 import Image from 'next/image'
 import { Clock, Eye } from 'lucide-react'
@@ -15,7 +16,7 @@ interface NewsCardProps {
 
 export function NewsCard({ article, variant = 'default', className }: NewsCardProps) {
   const isRealTime = article.id.startsWith('serp-')
-  const href = isRealTime ? (article as any).url : `/news/${article.slug}`
+  const href = getArticleHref(article)
   const target = isRealTime ? "_blank" : undefined
 
   if (variant === 'horizontal') {

@@ -31,7 +31,7 @@ export function LatestBlogsGrid({ blogs }: { blogs: News[] }) {
                     return (
                         <Link
                             key={blog.id}
-                            {...getArticleLinkProps(blog, 'blog')}
+                            {...getArticleLinkProps(blog)}
                             className="group flex flex-col rounded-2xl overflow-hidden bg-white border border-slate-200/80 shadow-sm hover:shadow-lg hover:border-brand-200 transition-all duration-300"
                         >
                             <div className="relative aspect-[16/10] overflow-hidden bg-slate-200">

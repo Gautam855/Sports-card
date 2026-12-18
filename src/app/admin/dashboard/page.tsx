@@ -22,8 +22,8 @@ export default async function AdminDashboard() {
         database.table('news').select('*', { count: 'exact', head: true }),
         database.table('profiles').select('*', { count: 'exact', head: true }),
         database.table('comments').select('*', { count: 'exact', head: true }),
-        database.table('news').select('id,title,slug,views,published_at,status').order('created_at', { ascending: false }).limit(5),
-        database.table('news').select('id,title,slug,views').eq('status', 'published').order('views', { ascending: false }).limit(5),
+        database.table('news').select('id,title,slug,is_news,views,published_at,status').order('created_at', { ascending: false }).limit(5),
+        database.table('news').select('id,title,slug,is_news,views').eq('status', 'published').order('views', { ascending: false }).limit(5),
     ])
 
     const stats = {
@@ -43,8 +43,8 @@ export default async function AdminDashboard() {
             <AdminCharts />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <AdminRecentActivity title="Recently Added" items={(recentNews ?? []).map(row => ({ ...row, id: row.id, title: row.title, slug: row.slug }))} showViews />
-                <AdminRecentActivity title="Most Viewed" items={(topNews ?? []).map(row => ({ ...row, id: row.id, title: row.title, slug: row.slug }))} showViews />
+                <AdminRecentActivity title="Recently Added" items={(recentNews ?? []).map(row => ({ ...row, id: row.id, title: row.title, slug: row.slug, is_news: row.is_news }))} showViews />
+                <AdminRecentActivity title="Most Viewed" items={(topNews ?? []).map(row => ({ ...row, id: row.id, title: row.title, slug: row.slug, is_news: row.is_news }))} showViews />
             </div>
         </div>
     )

@@ -1,7 +1,8 @@
 import { connection } from 'next/server'
-import { getNewsBySlug, getRelatedNews } from '@/lib/api/news'
-import { redirect } from 'next/navigation'
-import Image from 'next/image'
+import type { Metadata } from 'next'
+import { getSectionArticle, getRelatedNews } from '@/lib/api/news'
+import { SITE_URL, articlePath } from '@/lib/article-routing'
+import { ArticleCover } from '@/components/news/ArticleCover'
 import { formatDate } from '@/lib/utils'
 import { NewsCard } from '@/components/news/NewsCard'
 import { BlogContent } from '@/components/blog/BlogContent'
@@ -9,36 +10,45 @@ import { DisplayAd, InArticleAd, MultiplexAd } from '@/components/ads/AdSenseSlo
 
 interface Props { params: Promise<{ slug: string }> }
 
-export default async function NewsDetailPage({ params }: Props) {
-    await connection()
-  const { slug } = await params
-  const article = await getNewsBySlug(slug)
-
-  if (!article) {
-    // If it's a real-time news slug that no longer exists or is stale, redirect to news page
-    redirect('/news')
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  await connection()
+  const article = await getSectionArticle((await params).slug, 'news')
+  const title = article.meta_title || article.title
+  const description = article.meta_description || article.excerpt || article.title
+  const url = SITE_URL + articlePath(article)
+  const image = article.cover_image || article.og_image
+  return {
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      title, description, url, type: 'article', publishedTime: article.published_at,
+      images: image ? [{ url: image, alt: article.cover_alt || article.title }] : undefined,
+    },
+    twitter: { card: 'summary_large_image', title, description, images: image ? [image] : undefined },
   }
+}
 
-  const related = await getRelatedNews(article.id, article.category_id)
+export default async function NewsDetailPage({ params }: Props) {
+  await connection()
+  const article = await getSectionArticle((await params).slug, 'news')
+
+  const related = await getRelatedNews(article)
 
   return (
     <div className="container-wide py-10">
       <div className="max-w-4xl mx-auto">
         <h1 className="text-4xl font-bold mb-4">{article.title}</h1>
         <div className="flex items-center gap-4 text-muted-foreground mb-8">
-           <span>{article.author?.display_name ?? article.author?.username}</span>
+           <span>{article.author?.display_name || article.author?.username || 'SportsLNV'}</span>
            <span>•</span>
            <span>{formatDate(article.published_at)}</span>
         </div>
 
-        {article.cover_image && (
-          <div className="relative aspect-video rounded-2xl overflow-hidden mb-10">
-            <Image src={article.cover_image} alt={article.title} fill className="object-cover" />
-          </div>
-        )}
+        <ArticleCover article={article} />
 
         {/* Display Ad — before content */}
-        <DisplayAd />
+        <DisplayAd className="mt-10" />
 
         <div className="mb-16">
           <BlogContent content={article.content || ''} />

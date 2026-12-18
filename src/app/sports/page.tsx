@@ -1,5 +1,6 @@
 import { connection } from 'next/server'
 import type { Metadata } from 'next'
+import { articlePath } from '@/lib/article-routing'
 import Link from 'next/link'
 import { database } from '@/lib/db-query'
 import { unstable_cache } from 'next/cache'
@@ -215,7 +216,7 @@ export default async function SportsHubPage() {
                                         {articles.map((article: any) => (
                                             <Link
                                                 key={article.id}
-                                                href={`/blog/${article.slug}`}
+                                                href={articlePath(article)}
                                                 className="flex items-start gap-4 px-5 py-4 hover:bg-slate-50 transition-colors group"
                                             >
                                                 {article.cover_image && (

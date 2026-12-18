@@ -59,7 +59,7 @@ export function FeaturedHero({ articles }: { articles: News[] }) {
             className="home-section pt-6 pb-2"
             data-google-auto-ad="false"
             aria-roledescription="carousel"
-            aria-label="Featured News"
+            aria-label="Featured Stories"
             onMouseEnter={() => setIsPaused(true)}
             onMouseLeave={() => setIsPaused(false)}
         >

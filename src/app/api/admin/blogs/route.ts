@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
             database
                 .table('news')
                 .select(`
-                    id, title, slug, cover_image, status, views, likes,
+                    id, title, slug, is_news, cover_image, status, views, likes,
                     published_at, created_at, updated_at,
                     is_featured, is_editor_pick, is_breaking,
                     author_id, category_id,

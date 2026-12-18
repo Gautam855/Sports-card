@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { useAuth } from '@/components/providers/AuthProvider'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -22,6 +23,7 @@ interface Comment {
 
 export function CommentSection({ articleId }: { articleId: string }) {
     const { user } = useAuth()
+    const pathname = usePathname()
     const [comments, setComments] = useState<Comment[]>([])
     const [newComment, setNewComment] = useState('')
     const [loading, setLoading] = useState(true)
@@ -101,7 +103,7 @@ export function CommentSection({ articleId }: { articleId: string }) {
                 <div className="bg-muted/30 p-6 rounded-xl text-center">
                     <p className="text-muted-foreground mb-4">You must be logged in to comment.</p>
                     <Button variant="outline" asChild>
-                        <a href={`/login?redirect=/blog/${articleId}`}>Sign In</a>
+                        <a href={`/login?redirect=${encodeURIComponent(pathname)}`}>Sign In</a>
                     </Button>
                 </div>
             )}

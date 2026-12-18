@@ -1,10 +1,11 @@
 import { connection } from 'next/server'
 import { getBreakingNews } from '@/lib/api/news'
+import { articlePath } from '@/lib/article-routing'
 import Link from 'next/link'
 
 export async function BreakingNewsTicker() {
     await connection()
-    let news: { id: string; title: string; slug: string }[] = []
+    let news: Awaited<ReturnType<typeof getBreakingNews>>
 
     try {
         news = await getBreakingNews(8)
@@ -32,7 +33,7 @@ export async function BreakingNewsTicker() {
                         return (
                             <Link
                                 key={`${item.id}-${i}`}
-                                href={`/news/${item.slug}`}
+                                href={articlePath(item)}
                                 className="text-xs hover:underline flex-shrink-0"
                                 aria-hidden={isDuplicate ? 'true' : undefined}
                                 tabIndex={isDuplicate ? -1 : undefined}

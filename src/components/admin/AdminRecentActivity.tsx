@@ -1,5 +1,6 @@
 'use client'
 
+import { articlePath } from '@/lib/article-routing'
 import Link from 'next/link'
 import { Eye } from 'lucide-react'
 
@@ -7,6 +8,7 @@ interface ActivityItem {
   id: string
   title: string
   slug: string
+  is_news: boolean
   views?: number
   published_at?: string
   status?: string
@@ -29,7 +31,7 @@ export function AdminRecentActivity({ title, items, showViews }: AdminRecentActi
           items.map((item) => (
             <Link
               key={item.id}
-              href={`/news/${item.slug}`}
+              href={articlePath(item)}
               className="flex items-center justify-between gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors"
             >
               <div className="min-w-0 flex-1">
