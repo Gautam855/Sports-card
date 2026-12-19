@@ -2,6 +2,8 @@ import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import { getSectionArticle, getRelatedNews } from '@/lib/api/news'
 import { SITE_URL, articlePath } from '@/lib/article-routing'
+import { articleAuthor } from '@/lib/article-schema'
+import { ArticleJsonLd } from '@/components/seo/ArticleJsonLd'
 import { ArticleCover } from '@/components/news/ArticleCover'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -37,14 +39,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title: title,
         description,
         keywords: [article.category?.name, 'sports blog', 'analysis'].filter(Boolean).join(', '),
-        authors: article.author ? [{ name: article.author.display_name || article.author.username }] : undefined,
+        authors: [articleAuthor(article)],
         openGraph: {
             title,
             description,
             url,
             type: 'article',
             publishedTime: article.published_at,
-            authors: article.author?.display_name ? [article.author.display_name] : undefined,
+            modifiedTime: article.updated_at,
+            authors: [articleAuthor(article).name],
             images: image ? [{ url: image, width: 1200, height: 630, alt: article.cover_alt || article.title }] : undefined,
             siteName: 'SportsLNV',
         },
@@ -70,46 +73,9 @@ export default async function BlogDetailPage({ params }: Props) {
     const postUrl = SITE_URL + articlePath(article)
     const readTime = article.read_time_mins || 5
 
-    // JSON-LD Structured Data for SEO
-    const jsonLd = {
-        '@context': 'https://schema.org',
-        '@type': 'BlogPosting',
-        headline: article.title,
-        description: article.excerpt || article.meta_description || article.title,
-        image: article.cover_image ? new URL(article.cover_image, SITE_URL).href : undefined,
-        datePublished: article.published_at,
-        dateModified: article.published_at,
-        author: {
-            '@type': 'Person',
-            name: article.author?.display_name || article.author?.username || 'SportsLNV',
-        },
-        publisher: {
-            '@type': 'Organization',
-            name: 'SportsLNV',
-            logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` },
-        },
-        mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
-        wordCount: article.content ? article.content.replace(/<[^>]*>/g, '').split(/\s+/).length : undefined,
-        articleSection: article.category?.name,
-        inLanguage: 'en-US',
-    }
-
-    // Breadcrumb JSON-LD
-    const breadcrumbLd = {
-        '@context': 'https://schema.org',
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-            { '@type': 'ListItem', position: 2, name: 'Blog', item: `${SITE_URL}/blog` },
-            { '@type': 'ListItem', position: 3, name: article.title, item: postUrl },
-        ],
-    }
-
     return (
         <>
-            {/* JSON-LD Structured Data */}
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
+            <ArticleJsonLd article={article} />
 
             {/* View Tracker */}
             <ViewTracker contentId={article.id} contentType="news" />
@@ -154,7 +120,7 @@ export default async function BlogDetailPage({ params }: Props) {
                                     )}
                                 </div>
                                 <div>
-                                    <p className="text-sm font-bold">{article.author?.display_name || article.author?.username || 'SportsLNV Expert'}</p>
+                                    <p className="text-sm font-bold">{articleAuthor(article).name}</p>
                                     {article.author?.bio && (
                                         <p className="text-[10px] text-muted-foreground line-clamp-1">{article.author.bio}</p>
                                     )}

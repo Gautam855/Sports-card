@@ -21,6 +21,7 @@ export interface News {
   cover_image?: string;
   cover_alt?: string;
   published_at: string;
+  updated_at?: string;
   is_news?: boolean;
   is_breaking?: boolean;
   is_featured?: boolean;

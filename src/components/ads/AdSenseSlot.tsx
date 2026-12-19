@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import { usePathname } from 'next/navigation'
+import { isAdFreePath } from './AdSenseScript'
 
 interface AdProps {
     className?: string
@@ -61,7 +62,7 @@ function HeaderUnit() {
 
 export function HeaderAd() {
     const path = usePathname()
-    if (/^\/(?:admin|api|auth|login|register)(?:\/|$)/.test(path)) return null
+    if (isAdFreePath(path)) return null
     return <HeaderUnit key={path} />
 }
 

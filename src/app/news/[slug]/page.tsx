@@ -2,6 +2,9 @@ import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import { getSectionArticle, getRelatedNews } from '@/lib/api/news'
 import { SITE_URL, articlePath } from '@/lib/article-routing'
+import { articleAuthor } from '@/lib/article-schema'
+import { ArticleJsonLd } from '@/components/seo/ArticleJsonLd'
+import { ViewTracker } from '@/components/analytics/ViewTracker'
 import { ArticleCover } from '@/components/news/ArticleCover'
 import { formatDate } from '@/lib/utils'
 import { NewsCard } from '@/components/news/NewsCard'
@@ -20,9 +23,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
+    authors: [articleAuthor(article)],
     alternates: { canonical: url },
     openGraph: {
-      title, description, url, type: 'article', publishedTime: article.published_at,
+      title, description, url, type: 'article', publishedTime: article.published_at, modifiedTime: article.updated_at,
+      authors: [articleAuthor(article).name],
       images: image ? [{ url: image, alt: article.cover_alt || article.title }] : undefined,
     },
     twitter: { card: 'summary_large_image', title, description, images: image ? [image] : undefined },
@@ -37,10 +42,12 @@ export default async function NewsDetailPage({ params }: Props) {
 
   return (
     <div className="container-wide py-10">
+      <ArticleJsonLd article={article} />
+      <ViewTracker contentId={article.id} contentType="news" />
       <div className="max-w-4xl mx-auto">
         <h1 className="text-4xl font-bold mb-4">{article.title}</h1>
         <div className="flex items-center gap-4 text-muted-foreground mb-8">
-           <span>{article.author?.display_name || article.author?.username || 'SportsLNV'}</span>
+           <span>{articleAuthor(article).name}</span>
            <span>•</span>
            <span>{formatDate(article.published_at)}</span>
         </div>

@@ -5,6 +5,7 @@ import { articlePath, lookupSlugs } from '../src/lib/article-routing'
 import { getArticleHref } from '../src/lib/article-links'
 import { landingCandidates, landingSlug, resolveLandingPage } from '../src/lib/landing-pages'
 import { seoRedirects } from '../src/lib/seo-redirects'
+import { articleAuthor, articleSchema } from '../src/lib/article-schema'
 import landingPages from '../src/lib/sitemap-pages.json'
 
 test('only the saved News flag determines section and internal article links', () => {
@@ -56,4 +57,20 @@ test('short CMS paths use only matching published records and prefer exact slugs
     assert.deepEqual(resolveLandingPage(requested, [legacy, exact]), exact)
     assert.deepEqual(resolveLandingPage(stored, [legacy, exact]), legacy)
     assert.equal(resolveLandingPage(stored, [exact]), null)
+})
+
+test('article schema names a person and matches the section', () => {
+    const base = { id: '1', slug: 'a', title: 'A </script>', published_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-18T00:00:00.000Z' }
+    const shared = { id: 'x', username: 'sports live', display_name: 'Sports Live' }
+    assert.equal(articleAuthor({ author: shared }).name, 'Prince Gola')
+    assert.equal(articleAuthor({ author: { id: 'y', username: 'faizan', display_name: 'Faizan' } }).name, 'Faizan')
+    const [news, crumbs] = articleSchema({ ...base, is_news: true, author: shared }) as any[]
+    assert.equal(news['@type'], 'NewsArticle')
+    assert.equal(news.dateModified, base.updated_at)
+    assert.equal(crumbs.itemListElement[1].name, 'News')
+    assert.equal((articleSchema(base) as any[])[0]['@type'], 'BlogPosting')
+})
+
+test('the About page is reachable', () => {
+    assert.ok(!seoRedirects.has('/about'))
 })

@@ -67,7 +67,7 @@ export const getNews = async (filters: NewsFilters = {}, pagination: PaginationP
 /** Explicit column select — avoids fetching unused columns and reduces database traffic */
 const ARTICLE_DETAIL_SELECT = `
   id, title, slug, excerpt, content, cover_image, cover_alt, og_image,
-  views, likes, read_time_mins, published_at, is_featured, is_breaking,
+  views, likes, read_time_mins, published_at, updated_at, is_featured, is_breaking,
   category_id, meta_title, meta_description, is_news,
   author:profiles(id,username,display_name,avatar_url,bio),
   category:news_categories(id,name,slug,color,emoji)

@@ -9,7 +9,6 @@ export const seoRedirects = new Map<string, string>([
     ['/nfl-free-agency-explained', '/'],
     ['/ben-shelton', '/'],
     ['/$', '/'],
-    ['/about', '/'],
     ['/advertise', '/'],
     ['/community', '/'],
     ['/sports/fifa-wourld-cup', '/'],
@@ -18,6 +17,9 @@ export const seoRedirects = new Map<string, string>([
     ['/_next/static/immutable/media/0c89a48fa5027cee-s.p.1ii7211jqpzi_.woff2', '/'],
     ['/_next/static/media/GeistMono_Variable.p.42jdkyb02hb3d.woff2', '/'],
     ['/blogs', '/blog'],
+    // The top 10 list competed with the fuller top 100 ranking for the same searches.
+    ['/blog/world-best-football-player-of-all-time-top-10', '/blog/top-100-greatest-footballer-of-all-time'],
+    ['/news/world-best-football-player-of-all-time-top-10', '/blog/top-100-greatest-footballer-of-all-time'],
     ['/blog/today-s-world-soccer-live-scores-fifa-world-cup-2026-final-dream11-predictions-all-match', '/blog/live-scores-fifa-world-cup-final-dream11-predictions-all-match'],
     ['/blog/kazakhstan-vs-slovenia-prediction-match-preview-analysiskazakhstan-vs-slovenia-prediction-match-preview-analysis', '/blog/kazakhstan-vs-slovenia-prediction-match-preview-analysiskazakhstan-vs-slovenia'],
     ['/news/saudi-arabia-s-saud-abdulhamid-misses-training-after-passport-stolen-at-wedding-world-cup-doubt', '/news/saudi-arabia-saud-abdulhamid-misses-training'],

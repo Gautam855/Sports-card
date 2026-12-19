@@ -4,6 +4,7 @@ import { connection } from 'next/server'
 import dynamic from 'next/dynamic'
 import { GeistSans } from 'geist/font/sans'
 import { Space_Grotesk } from 'next/font/google'
+import { AdSenseScript } from '@/components/ads/AdSenseScript'
 import { HeaderAd } from '@/components/ads/AdSenseSlot'
 import { AuthProvider } from '@/components/providers/AuthProvider'
 import { BreakingNewsTicker } from '@/components/layout/BreakingNewsTicker'
@@ -168,13 +169,7 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
                 />
 
                 {/* Google AdSense - lazyOnload & data-page-level-ads="false" prevents CLS from uncontrolled auto-ads */}
-                <Script
-                    id="adsbygoogle-sdk"
-                    src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4573815949018090"
-                    crossOrigin="anonymous"
-                    strategy="lazyOnload"
-                    data-page-level-ads="false"
-                />
+                <AdSenseScript />
 
                 {/* Meta Pixel Code - lazyOnload eliminates CPU contention during page load */}
                 <Script
