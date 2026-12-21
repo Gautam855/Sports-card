@@ -9,7 +9,7 @@ import { articlePath, articleCandidates, type ArticleSection } from '@/lib/artic
 
 const ARTICLE_SELECT = `
   id, title, slug, is_news, excerpt, cover_image, cover_alt,
-  views, likes, read_time_mins, published_at, is_featured, is_breaking, is_editor_pick,
+  views, likes, read_time_mins, published_at, updated_at, is_featured, is_breaking, is_editor_pick,
   author:profiles(id,username,display_name,avatar_url),
   category:news_categories(id,name,slug,color)
 `

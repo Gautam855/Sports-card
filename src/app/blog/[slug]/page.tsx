@@ -17,6 +17,7 @@ import { BlogContent } from '@/components/blog/BlogContent'
 import { getComments } from '@/lib/api/comments'
 import { DisplayAd, InArticleAd, MultiplexAd } from '@/components/ads/AdSenseSlot'
 import { TeamPlayersSection } from '@/components/blog/TeamPlayersSection'
+import { articleAuthor, articleJsonLd, brandedTitle, breadcrumbJsonLd } from '@/lib/seo'
 
 interface Props { params: Promise<{ slug: string }> }
 
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug } = await params
     const article = await getSectionArticle(slug, 'blog')
 
-    const title = article.meta_title || article.title
+    const title = brandedTitle(article.meta_title || article.title)
     const description = article.meta_description || article.excerpt || article.title
     const image = article.cover_image || article.og_image
     const url = SITE_URL + articlePath(article)
@@ -37,14 +38,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         title: title,
         description,
         keywords: [article.category?.name, 'sports blog', 'analysis'].filter(Boolean).join(', '),
-        authors: article.author ? [{ name: article.author.display_name || article.author.username }] : undefined,
+        authors: [{ name: articleAuthor(article).name, url: articleAuthor(article).url }],
         openGraph: {
             title,
             description,
             url,
             type: 'article',
             publishedTime: article.published_at,
-            authors: article.author?.display_name ? [article.author.display_name] : undefined,
+            modifiedTime: article.updated_at || article.published_at,
+            authors: [articleAuthor(article).name],
             images: image ? [{ url: image, width: 1200, height: 630, alt: article.cover_alt || article.title }] : undefined,
             siteName: 'SportsLNV',
         },
@@ -70,40 +72,13 @@ export default async function BlogDetailPage({ params }: Props) {
     const postUrl = SITE_URL + articlePath(article)
     const readTime = article.read_time_mins || 5
 
-    // JSON-LD Structured Data for SEO
-    const jsonLd = {
-        '@context': 'https://schema.org',
-        '@type': 'BlogPosting',
-        headline: article.title,
-        description: article.excerpt || article.meta_description || article.title,
-        image: article.cover_image ? new URL(article.cover_image, SITE_URL).href : undefined,
-        datePublished: article.published_at,
-        dateModified: article.published_at,
-        author: {
-            '@type': 'Person',
-            name: article.author?.display_name || article.author?.username || 'SportsLNV',
-        },
-        publisher: {
-            '@type': 'Organization',
-            name: 'SportsLNV',
-            logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` },
-        },
-        mainEntityOfPage: { '@type': 'WebPage', '@id': postUrl },
-        wordCount: article.content ? article.content.replace(/<[^>]*>/g, '').split(/\s+/).length : undefined,
-        articleSection: article.category?.name,
-        inLanguage: 'en-US',
-    }
-
-    // Breadcrumb JSON-LD
-    const breadcrumbLd = {
-        '@context': 'https://schema.org',
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-            { '@type': 'ListItem', position: 2, name: 'Blog', item: `${SITE_URL}/blog` },
-            { '@type': 'ListItem', position: 3, name: article.title, item: postUrl },
-        ],
-    }
+    const author = articleAuthor(article)
+    const jsonLd = articleJsonLd(article)
+    const breadcrumbLd = breadcrumbJsonLd([
+        { name: 'Home', path: '/' },
+        { name: 'Blog', path: '/blog' },
+        { name: article.title, path: articlePath(article) },
+    ])
 
     return (
         <>
@@ -154,8 +129,14 @@ export default async function BlogDetailPage({ params }: Props) {
                                     )}
                                 </div>
                                 <div>
-                                    <p className="text-sm font-bold">{article.author?.display_name || article.author?.username || 'SportsLNV Expert'}</p>
-                                    {article.author?.bio && (
+                                    <p className="text-sm font-bold">
+                                        By{' '}
+                                        {author.url ? (
+                                            <Link href={author.url} rel="author" className="hover:underline">{author.name}</Link>
+                                        ) : author.name}
+                                        {author.jobTitle && <span className="font-normal text-muted-foreground">, {author.jobTitle}</span>}
+                                    </p>
+                                    {author.url === undefined && article.author?.bio && (
                                         <p className="text-[10px] text-muted-foreground line-clamp-1">{article.author.bio}</p>
                                     )}
                                 </div>
@@ -164,8 +145,11 @@ export default async function BlogDetailPage({ params }: Props) {
                             <div className="flex items-center gap-4 text-xs text-muted-foreground">
                                 <span className="flex items-center gap-1.5">
                                     <Calendar className="w-3.5 h-3.5" />
-                                    {formatDate(article.published_at)}
+                                    <time dateTime={article.published_at}>{formatDate(article.published_at)}</time>
                                 </span>
+                                {article.updated_at && formatDate(article.updated_at) !== formatDate(article.published_at) && (
+                                    <span>Updated <time dateTime={article.updated_at}>{formatDate(article.updated_at)}</time></span>
+                                )}
                                 <span className="flex items-center gap-1.5">
                                     <Clock className="w-3.5 h-3.5" />
                                     {readTime} min read

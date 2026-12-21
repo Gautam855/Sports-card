@@ -121,9 +121,9 @@ export function FeaturedHero({ articles }: { articles: News[] }) {
                             {getCategoryName(article.category)}
                         </span>
                         <Link {...getArticleLinkProps(article)} className="group">
-                            <h1 className="text-2xl md:text-3xl lg:text-[2rem] font-display font-black leading-tight mb-3 group-hover:text-red-600 transition-colors text-slate-900">
+                            <h2 className="text-2xl md:text-3xl lg:text-[2rem] font-display font-black leading-tight mb-3 group-hover:text-red-600 transition-colors text-slate-900">
                                 {article.title}
-                            </h1>
+                            </h2>
                         </Link>
                         {article.excerpt && (
                             <p className="text-slate-600 text-sm md:text-base mb-5 leading-relaxed line-clamp-3">
