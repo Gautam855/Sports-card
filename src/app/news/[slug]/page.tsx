@@ -2,6 +2,9 @@ import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import { getSectionArticle, getRelatedNews } from '@/lib/api/news'
 import { SITE_URL, articlePath } from '@/lib/article-routing'
+import { articleAuthor } from '@/lib/article-schema'
+import { ArticleJsonLd } from '@/components/seo/ArticleJsonLd'
+import { ViewTracker } from '@/components/analytics/ViewTracker'
 import { ArticleCover } from '@/components/news/ArticleCover'
 import { formatDate } from '@/lib/utils'
 import { NewsCard } from '@/components/news/NewsCard'
@@ -22,6 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
+    authors: [articleAuthor(article)],
     alternates: { canonical: url },
     openGraph: {
       title, description, url, type: 'article', publishedTime: article.published_at,

@@ -73,6 +73,13 @@ const nextConfig: NextConfig = {
     },
     async redirects() {
         return [
+            // One host only. Runs first so an apex URL reaches www before any path rule.
+            {
+                source: '/:path*',
+                has: [{ type: 'host', value: 'sportslnv.com' }],
+                destination: 'https://www.sportslnv.com/:path*',
+                permanent: true,
+            },
             ...Array.from(seoRedirects, ([source, destination]) => ({ source, destination, statusCode: 301 as const }))
                 .filter(rule => !rule.source.startsWith('/_next/')),
             { source: '/:path+/', destination: '/:path+', permanent: true },

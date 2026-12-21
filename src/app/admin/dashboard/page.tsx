@@ -2,6 +2,7 @@ import { verifyAdmin } from '@/lib/api/admin-auth'
 import { redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { database } from '@/lib/db-query'
+import { getDashboardCharts } from '@/lib/api/admin-stats'
 import { AdminStatsCards } from '@/components/admin/AdminStatsCards'
 import { AdminRecentActivity } from '@/components/admin/AdminRecentActivity'
 import { AdminCharts } from '@/components/admin/AdminCharts'
@@ -18,12 +19,14 @@ export default async function AdminDashboard() {
         { count: totalComments },
         { data: recentNews },
         { data: topNews },
+        charts,
     ] = await Promise.all([
         database.table('news').select('*', { count: 'exact', head: true }),
         database.table('profiles').select('*', { count: 'exact', head: true }),
         database.table('comments').select('*', { count: 'exact', head: true }),
         database.table('news').select('id,title,slug,is_news,views,published_at,status').order('created_at', { ascending: false }).limit(5),
         database.table('news').select('id,title,slug,is_news,views').eq('status', 'published').order('views', { ascending: false }).limit(5),
+        getDashboardCharts(),
     ])
 
     const stats = {
@@ -40,7 +43,7 @@ export default async function AdminDashboard() {
             </div>
 
             <AdminStatsCards stats={stats} />
-            <AdminCharts />
+            <AdminCharts {...charts} />
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <AdminRecentActivity title="Recently Added" items={(recentNews ?? []).map(row => ({ ...row, id: row.id, title: row.title, slug: row.slug, is_news: row.is_news }))} showViews />

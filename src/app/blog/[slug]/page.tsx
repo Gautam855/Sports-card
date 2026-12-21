@@ -2,6 +2,8 @@ import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import { getSectionArticle, getRelatedNews } from '@/lib/api/news'
 import { SITE_URL, articlePath } from '@/lib/article-routing'
+import { articleAuthor } from '@/lib/article-schema'
+import { ArticleJsonLd } from '@/components/seo/ArticleJsonLd'
 import { ArticleCover } from '@/components/news/ArticleCover'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -82,9 +84,7 @@ export default async function BlogDetailPage({ params }: Props) {
 
     return (
         <>
-            {/* JSON-LD Structured Data */}
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
+            <ArticleJsonLd article={article} />
 
             {/* View Tracker */}
             <ViewTracker contentId={article.id} contentType="news" />
