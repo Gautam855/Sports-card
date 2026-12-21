@@ -34,6 +34,7 @@ export interface News {
   meta_description?: string;
   og_image?: string;
   canonical_url?: string;
+  updated_at?: string;
 
   author?: Author & { bio?: string };
   category?: Category;

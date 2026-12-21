@@ -75,8 +75,7 @@ export const legacyRedirects: LegacyRedirect[] = [
     // ── Legacy tag / category / feed paths (without index.php prefix) ──
     { source: '/tag/:path*', destination: '/', permanent: true },
     { source: '/category/:path*', destination: '/', permanent: true },
-    { source: '/feed', destination: '/', permanent: true },
-    { source: '/feed/:path*', destination: '/', permanent: true },
+    { source: '/feed/:path+', destination: '/', permanent: true },
     { source: '/cart', destination: '/', permanent: true },
     { source: '/home', destination: '/', permanent: true },
     { source: '/homepage', destination: '/', permanent: true },

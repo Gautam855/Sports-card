@@ -7,6 +7,10 @@ import Image from 'next/image'
 import { sql } from '@/lib/db'
 import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
+import { brandedTitle, visibleWordCount } from '@/lib/seo'
+
+/** CMS pages with less visible text than this are kept out of the index until written. */
+const MIN_INDEXABLE_WORDS = 80
 
 interface PageParams {
     params: Promise<{ slug: string }>
@@ -50,14 +54,18 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
         return { title: 'Page Not Found' }
     }
 
+    const title = brandedTitle(page.meta_title || page.page_title || page.title)
+    const isEmpty = visibleWordCount(page.html_content || '') < MIN_INDEXABLE_WORDS
+
     return {
-        title: page.meta_title || page.page_title || page.title,
+        title,
+        ...(isEmpty ? { robots: { index: false, follow: true } } : {}),
         description: page.meta_description || `${page.page_title || page.title} — SportsLNV`,
         alternates: {
             canonical: `${siteUrl}/${page.slug}`,
         },
         openGraph: {
-            title: page.meta_title || page.page_title || page.title,
+            title,
             description: page.meta_description || `${page.page_title || page.title} — SportsLNV`,
             url: `${siteUrl}/${page.slug}`,
             type: 'website',
