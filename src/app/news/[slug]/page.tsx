@@ -2,8 +2,6 @@ import { connection } from 'next/server'
 import type { Metadata } from 'next'
 import { getSectionArticle, getRelatedNews } from '@/lib/api/news'
 import { SITE_URL, articlePath } from '@/lib/article-routing'
-import { articleAuthor } from '@/lib/article-schema'
-import { ArticleJsonLd } from '@/components/seo/ArticleJsonLd'
 import { ViewTracker } from '@/components/analytics/ViewTracker'
 import { ArticleCover } from '@/components/news/ArticleCover'
 import { formatDate } from '@/lib/utils'
@@ -25,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title,
     description,
-    authors: [articleAuthor(article)],
+    authors: [{ name: articleAuthor(article).name, url: articleAuthor(article).url }],
     alternates: { canonical: url },
     openGraph: {
       title, description, url, type: 'article', publishedTime: article.published_at,
@@ -50,8 +48,9 @@ export default async function NewsDetailPage({ params }: Props) {
 
   return (
     <div className="container-wide py-10">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd(article)) }} />
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(articleJsonLd(article)).replace(/</g, '\\u003c') }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbLd).replace(/</g, '\\u003c') }} />
+      <ViewTracker contentId={article.id} contentType="news" />
       <div className="max-w-4xl mx-auto">
         <h1 className="text-4xl font-bold mb-4">{article.title}</h1>
         <div className="flex items-center gap-4 text-muted-foreground mb-8">
