@@ -62,6 +62,9 @@ const nextConfig: NextConfig = {
         return [
             { source: '/sitemap.xml', destination: '/api/sitemap' },
             { source: '/robots.txt', destination: '/api/robots' },
+            { source: '/news-sitemap.xml', destination: '/api/news-sitemap' },
+            { source: '/feed', destination: '/api/feed' },
+            { source: '/rss.xml', destination: '/api/feed' },
             // Verification files served from persistent local storage
             { source: '/:filename(google[a-z0-9]+\\.html)', destination: '/api/site-files/:filename' },
             { source: '/:filename(BingSiteAuth\\.xml)', destination: '/api/site-files/:filename' },

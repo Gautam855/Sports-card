@@ -10,6 +10,7 @@ import {
     getBreakingNews,
 } from '@/lib/api/news'
 import { FeaturedHero } from '@/components/home/FeaturedHero'
+import { siteJsonLd } from '@/lib/seo'
 import { BreakingNewsStrip } from '@/components/home/BreakingNewsStrip'
 import { articleSection, SITE_URL } from '@/lib/article-routing'
 import type { News } from '@/lib/types'
@@ -98,6 +99,8 @@ export default async function HomePage() {
 
     return (
         <div className="home-page flex flex-col">
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(siteJsonLd) }} />
+            <h1 className="sr-only">SportsLNV: Sports News, Live Trackers and Explainers</h1>
             <FeaturedHero articles={heroArticles} />
             <BreakingNewsStrip news={breaking} />
             {trending.length > 0 && <TrendingStories stories={trending.slice(0, 10)} />}
