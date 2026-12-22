@@ -111,3 +111,13 @@ export function visibleWordCount(html: string) {
         .split(/\s+/)
         .filter(Boolean).length
 }
+
+/** Sentence that marks the auto-generated filler template used on hundreds of CMS pages. */
+export const FILLER_MARKER = 'useful subject for fans'
+
+/** CMS pages under this many visible words, or built from the filler template, are noindexed and left out of the sitemap. */
+export const MIN_INDEXABLE_WORDS = 300
+
+export function isThinPage(html: string) {
+    return visibleWordCount(html) < MIN_INDEXABLE_WORDS || html.includes(FILLER_MARKER)
+}
