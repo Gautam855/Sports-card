@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { FILLER_MARKER, MIN_INDEXABLE_WORDS } from '@/lib/seo'
 import { sql } from '@/lib/db'
 import { articlePath, SITE_URL } from '@/lib/article-routing'
 import { seoRedirects } from '@/lib/seo-redirects'
@@ -85,7 +86,15 @@ export async function GET() {
     // rather than caching a partial sitemap if either query fails.
     const [articles, pages] = await Promise.all([
         sql<Article>("SELECT slug, is_news, updated_at FROM news WHERE status = 'published' ORDER BY updated_at DESC, slug"),
-        sql<Page>("SELECT slug, updated_at FROM custom_pages WHERE status = 'published' ORDER BY updated_at DESC, slug"),
+        // Thin and filler-template pages are noindexed (see isThinPage), so keep them out of the sitemap too.
+        sql<Page>(
+            `SELECT slug, updated_at FROM custom_pages
+             WHERE status = 'published'
+               AND position($1 in html_content) = 0
+               AND coalesce(array_length(regexp_split_to_array(trim(regexp_replace(regexp_replace(html_content, '<(script|style)[^>]*>.*?</\\1>', ' ', 'gis'), '<[^>]*>', ' ', 'g')), '\\s+'), 1), 0) >= $2
+             ORDER BY updated_at DESC, slug`,
+            [FILLER_MARKER, MIN_INDEXABLE_WORDS]
+        ),
     ])
     return new NextResponse(buildSitemap(articles.rows, pages.rows), {
         headers: {

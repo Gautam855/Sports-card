@@ -7,10 +7,7 @@ import Image from 'next/image'
 import { sql } from '@/lib/db'
 import { unstable_cache } from 'next/cache'
 import { cache } from 'react'
-import { brandedTitle, visibleWordCount } from '@/lib/seo'
-
-/** CMS pages with less visible text than this are kept out of the index until written. */
-const MIN_INDEXABLE_WORDS = 80
+import { brandedTitle, isThinPage } from '@/lib/seo'
 
 interface PageParams {
     params: Promise<{ slug: string }>
@@ -55,7 +52,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
     }
 
     const title = brandedTitle(page.meta_title || page.page_title || page.title)
-    const isEmpty = visibleWordCount(page.html_content || '') < MIN_INDEXABLE_WORDS
+    const isEmpty = isThinPage(page.html_content || '')
 
     return {
         title,
