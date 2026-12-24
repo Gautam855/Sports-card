@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
             const { id, created_by, ...updateData } = page
             const { error } = await database
                 .table('custom_pages')
-                .update(updateData)
+                .update({ ...updateData, updated_at: new Date().toISOString() })
                 .eq('id', id)
 
             if (error) {

@@ -83,6 +83,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams) {
                 page_title: page_title || null,
                 banner_image: banner_image || null,
                 status: status || 'draft',
+                updated_at: new Date().toISOString(),
             })
             .eq('id', id)
             .select()
