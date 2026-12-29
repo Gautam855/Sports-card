@@ -8,14 +8,23 @@ function xml(value: string) {
 
 type Row = { slug: string; is_news: boolean; title: string; published_at: string }
 
-/** Google News sitemap: news stories published in the last 48 hours (max 1,000). */
+/** Google News sitemap: news stories from the last 48 hours (max 1,000), or the latest 10 when there are none. */
 export async function GET() {
-    const { rows } = await sql<Row>(
+    let { rows } = await sql<Row>(
         `SELECT slug, is_news, title, published_at FROM news
          WHERE status = 'published' AND is_news = true
            AND published_at > NOW() - INTERVAL '48 hours'
          ORDER BY published_at DESC LIMIT 1000`
     )
+    // An empty <urlset> is reported by Search Console as "Missing XML tag", so on
+    // days with no fresh news fall back to the latest stories (Google ignores old ones).
+    if (rows.length === 0) {
+        ({ rows } = await sql<Row>(
+            `SELECT slug, is_news, title, published_at FROM news
+             WHERE status = 'published' AND is_news = true
+             ORDER BY published_at DESC LIMIT 10`
+        ))
+    }
     const urls = rows.map(r => `
   <url>
     <loc>${xml(SITE_URL + articlePath(r))}</loc>
