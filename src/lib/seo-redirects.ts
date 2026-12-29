@@ -17,6 +17,12 @@ export const seoRedirects = new Map<string, string>([
     ['/_next/static/immutable/media/0c89a48fa5027cee-s.p.1ii7211jqpzi_.woff2', '/'],
     ['/_next/static/media/GeistMono_Variable.p.42jdkyb02hb3d.woff2', '/'],
     ['/blogs', '/blog'],
+    // Pages whose slug changed in the December 2026 server move and still returned 404 in Search Console.
+    ['/fifa-vs-ifab-whats-the-difference', '/fifa-vs-ifab-what-s-the-difference'],
+    ['/los-americanos', '/los-americanos-wwe'],
+    ['/lwo-latino-world-order', '/lwo-latino-world-order-wwe'],
+    ['/the-bloodline', '/the-bloodline-wwe'],
+    ['/news/today-s-world-soccer-live-scores-fifa-world-cup-2026-final-dream11-predictions-all-match', '/blog/live-scores-fifa-world-cup-final-dream11-predictions-all-match'],
     // The top 10 list competed with the fuller top 100 ranking for the same searches.
     ['/blog/world-best-football-player-of-all-time-top-10', '/blog/top-100-greatest-footballer-of-all-time'],
     ['/news/world-best-football-player-of-all-time-top-10', '/blog/top-100-greatest-footballer-of-all-time'],
